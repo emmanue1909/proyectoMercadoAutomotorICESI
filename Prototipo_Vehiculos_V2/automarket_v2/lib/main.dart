@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+
+import 'core/core.dart';
 import 'screens/login_screen.dart';
 
-void main() {
+Future<void> main() async {
+  // Necesario antes de cualquier await previo a runApp.
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseCliente.inicializar();
   runApp(const AutoMarketApp());
 }
 
