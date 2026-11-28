@@ -140,6 +140,22 @@ class AuthService {
     );
   }
 
+  /// Recupera la sesión que el proveedor tenga abierta, validando otra vez
+  /// la fila del usuario. El resultado queda en [estadoSesion].
+  ///
+  /// Termina sin error cuando hay una respuesta definitiva: no hay sesión, la
+  /// cuenta es válida, o no puede entrar (en ese caso se cierra la sesión).
+  /// Lanza [ErrorAutenticacion] si no se pudo verificar: no da acceso, pero
+  /// conserva la sesión del proveedor para poder reintentar.
+  ///
+  /// Un cierre pedido después impide que llegue a «autenticado».
+  Future<void> restaurarSesion() {
+    final cierresAlPedir = _cierresPedidos;
+    return _enTurno(
+      () => _restaurar(() => _cierresPedidos != cierresAlPedir),
+    );
+  }
+
   /// Si el proveedor falla y la sesión sigue abierta, o no se puede
   /// comprobar, conserva la sesión y lanza [ErrorAutenticacion].
   ///
@@ -192,6 +208,34 @@ class AuthService {
     } catch (error) {
       await _descartarSesion();
       throw _comoErrorAutenticacion(error);
+    }
+  }
+
+  Future<void> _restaurar(bool Function() cancelada) async {
+    if (cancelada()) return;
+    try {
+      final id = await _backend.idSesionActual();
+      if (cancelada()) return;
+      if (id == null) {
+        _publicar(null, null);
+        return;
+      }
+      final fila = await _backend.obtenerFilaUsuario(id);
+      final (usuario, rol) = _validarFila(id, fila);
+      // Sin ningún `await` entre esta comprobación y la publicación.
+      if (cancelada()) return;
+      _publicar(usuario, rol);
+    } catch (error) {
+      // El cierre que canceló la recuperación decide cómo queda la sesión.
+      if (cancelada()) return;
+      final fallo = _comoErrorAutenticacion(error);
+      if (fallo.tipo == TipoErrorAuth.cuentaDesactivada ||
+          fallo.tipo == TipoErrorAuth.sinAcceso) {
+        await _descartarSesion();
+        return;
+      }
+      _publicar(null, null);
+      throw fallo;
     }
   }
 
