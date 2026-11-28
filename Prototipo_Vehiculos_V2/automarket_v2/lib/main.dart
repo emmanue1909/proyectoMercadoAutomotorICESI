@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart';
+import 'screens/app_gate.dart';
 
 void main() {
   runApp(const AutoMarketApp());
@@ -17,7 +17,7 @@ class AutoMarketApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF5F6F8),
         useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      home: const AppGate(),
       debugShowCheckedModeBanner: false,
     );
   }

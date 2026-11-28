@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:automarket_v2/main.dart';
+import 'package:automarket_v2/screens/admin_screen.dart';
+import 'package:automarket_v2/screens/app_gate.dart';
+import 'package:automarket_v2/screens/employee_screen.dart';
+import 'package:automarket_v2/screens/login_screen.dart';
 import 'package:automarket_v2/models/vehiculo.dart';
 import 'package:automarket_v2/models/usuario.dart';
 import 'package:automarket_v2/models/favorito.dart';
@@ -63,11 +67,24 @@ void main() {
     expect(fav.idVehiculo, vehiculo.id);
   });
 
-  testWidgets('1. Entrar: Muestra login inicial con botones reutilizables', (WidgetTester tester) async {
+  // Usa la app real con el backend por defecto: sin red y sin sesión.
+  testWidgets('1. Entrar: la app comprueba la sesión y, sin ella, muestra el login', (WidgetTester tester) async {
+    void esperarSinModulos() {
+      expect(find.byType(EmployeeScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(AdminScreen, skipOffstage: false), findsNothing);
+    }
+
     await tester.pumpWidget(const AutoMarketApp());
-    expect(find.text('AutoMarket V2'), findsOneWidget);
-    expect(find.text('Ingresar como Empleado'), findsOneWidget);
-    expect(find.text('Ingresar como Administrador'), findsOneWidget);
+    expect(find.byType(AppGate), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    esperarSinModulos();
+
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.textContaining('Ingresar como'), findsNothing);
+    esperarSinModulos();
   });
 
   testWidgets('2. Ver la lista: VehicleListPage muestra vehículos y reporta callbacks', (WidgetTester tester) async {
