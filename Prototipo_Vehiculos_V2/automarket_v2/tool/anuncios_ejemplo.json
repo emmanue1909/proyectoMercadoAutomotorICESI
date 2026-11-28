@@ -1,0 +1,47 @@
+[
+  {
+    "portal_origen": "MercadoLibre",
+    "id_portal": "MCO-2001",
+    "url_original": "https://articulo.mercadolibre.com.co/MCO-2001",
+    "tipo_vehiculo": "automóvil",
+    "marca": "Mazda",
+    "linea": "6 Signature",
+    "ano": 2021,
+    "precio": 118000000,
+    "kilometraje": 31000,
+    "ciudad": "Cali",
+    "publicador_tipo": "concesionario",
+    "publicador_nombre": "Madiautos Cali",
+    "transmision": "Automática",
+    "combustible": "Gasolina",
+    "color": "Gris",
+    "descripcion": "Versión tope de gama."
+  },
+  {
+    "portal_origen": "MercadoLibre",
+    "id_portal": "MCO-1001",
+    "url_original": "https://articulo.mercadolibre.com.co/MCO-1001",
+    "tipo_vehiculo": "automóvil",
+    "marca": "Mazda",
+    "linea": "3 Grand Touring",
+    "ano": 2019,
+    "precio": 61000000,
+    "kilometraje": 49200,
+    "ciudad": "Cali",
+    "publicador_tipo": "particular",
+    "publicador_nombre": "Juan Camilo Pérez",
+    "transmision": "Automática",
+    "combustible": "Gasolina",
+    "color": "Rojo",
+    "descripcion": "Único dueño, mantenimientos al día. Precio rebajado."
+  },
+  {
+    "portal_origen": "MercadoLibre",
+    "id_portal": "MCO-2002",
+    "marca": "Chevrolet",
+    "linea": "Onix LT",
+    "ano": 2020,
+    "precio": 51000000,
+    "ciudad": "Bogotá"
+  }
+]
