@@ -6,7 +6,6 @@ import '../pages/vehicle_list_page.dart';
 import '../pages/vehicle_detail_page.dart';
 import '../pages/vehicle_create_page.dart';
 import '../pages/favorites_page.dart';
-import '../pages/gemini_page.dart';
 import 'login_screen.dart';
 
 enum MainFlowView {
@@ -34,10 +33,6 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   MainFlowView _currentFlowView = MainFlowView.lista;
   VehiculoAnuncio? _selectedVehiculo;
   String _searchQuery = '';
-
-  // Estado de Estimador IA Gemini
-  bool _cargandoIA = false;
-  Map<String, dynamic>? _geminiResultado;
 
   @override
   void initState() {
@@ -172,74 +167,6 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     );
   }
 
-  Future<void> _onConsultarIA(String query) async {
-    setState(() {
-      _cargandoIA = true;
-      _geminiResultado = null;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 650));
-    if (!mounted) return;
-
-    final lower = query.toLowerCase();
-    String vehiculo = 'Vehículo Consultado';
-    String rango = '\$ 55.000.000 - \$ 62.000.000 COP';
-    String precioSugerido = '\$ 58.500.000 COP';
-    String demanda = 'Media';
-    String depreciacion = '9.2% anual';
-    String recomendacion = 'Precio acorde a mercado promedio.';
-
-    if (lower.contains('mazda 3') || lower.contains('mazda')) {
-      vehiculo = 'Mazda 3 (Modelo 2019)';
-      rango = '\$ 64.000.000 - \$ 68.000.000 COP';
-      precioSugerido = '\$ 66.000.000 COP';
-      demanda = 'Alta (Excelente rotación en Colombia)';
-      depreciacion = '7.5% anual (Baja depreciación)';
-      recomendacion = 'Vehículo muy apetecido en el mercado de usados. Se recomienda verificar historial de mantenimientos en concesionario y kilometraje menor a 60.000 km.';
-    } else if (lower.contains('tracker') || lower.contains('chevrolet')) {
-      vehiculo = 'Chevrolet Tracker (Modelo 2021)';
-      rango = '\$ 70.000.000 - \$ 75.000.000 COP';
-      precioSugerido = '\$ 72.500.000 COP';
-      demanda = 'Alta (Segmento SUV familiar)';
-      depreciacion = '8.0% anual';
-      recomendacion = 'Gran demanda por tecnología y espacio. Buen margen de retoma si se adquiere por debajo de \$69.000.000 COP.';
-    } else if (lower.contains('duster') || lower.contains('renault')) {
-      vehiculo = 'Renault Duster (Modelo 2020)';
-      rango = '\$ 58.000.000 - \$ 63.000.000 COP';
-      precioSugerido = '\$ 60.000.000 COP';
-      demanda = 'Muy Alta (Líder en repuestos y mantenimiento económico)';
-      depreciacion = '8.5% anual';
-      recomendacion = 'Alta liquidez. Fácil de revender en menos de 20 días en patio.';
-    } else if (lower.contains('toyota') || lower.contains('corolla')) {
-      vehiculo = 'Toyota Corolla / Hilux';
-      rango = '\$ 85.000.000 - \$ 95.000.000 COP';
-      precioSugerido = '\$ 90.000.000 COP';
-      demanda = 'Sobresaliente (Mínima depreciación)';
-      depreciacion = '5.0% anual';
-      recomendacion = 'Excelente retención de valor. Margen asegurado para compra directa.';
-    } else {
-      vehiculo = query;
-      rango = '\$ 48.000.000 - \$ 54.000.000 COP';
-      precioSugerido = '\$ 51.000.000 COP';
-      demanda = 'Moderada';
-      depreciacion = '9.0% anual';
-      recomendacion = 'Verificar peritaje mecánico y estado de carrocería antes de realizar la oferta.';
-    }
-
-    setState(() {
-      _cargandoIA = false;
-      _geminiResultado = {
-        'vehiculo': vehiculo,
-        'rango': rango,
-        'precioSugerido': precioSugerido,
-        'demanda': demanda,
-        'depreciacion': depreciacion,
-        'recomendacion': recomendacion,
-        'fecha': DateTime.now(),
-      };
-    });
-  }
-
   Widget _buildBody() {
     if (_cargando) {
       return const Center(child: CircularProgressIndicator());
@@ -315,13 +242,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
         },
       );
     }
-
-    // Tab 2: Estimación Gemini IA
-    return GeminiPage(
-      isLoading: _cargandoIA,
-      resultado: _geminiResultado,
-      onConsultar: _onConsultarIA,
-    );
+    return const SizedBox.shrink();
   }
 
   @override
@@ -355,10 +276,6 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                 icon: Icons.favorite,
                 label: 'Favoritos',
                 badgeCount: _favoritosIds.length,
-              ),
-              const SidebarItemData(
-                icon: Icons.psychology,
-                label: 'Estimación (IA)',
               ),
             ],
           ),

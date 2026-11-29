@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'core/supabase_cliente.dart';
 import 'screens/app_gate.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseCliente.inicializar();
   runApp(const AutoMarketApp());
 }
 
