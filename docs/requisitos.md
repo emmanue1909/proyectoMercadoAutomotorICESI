@@ -1,8 +1,8 @@
 ---
 documento: requisitos
 proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
-version: 0.2.0
-fecha: 2026-11-06
+version: 0.3.0
+fecha: 2026-11-29
 estado: borrador
 basado_en: prd 0.1.0
 ---
@@ -21,6 +21,8 @@ Cada requisito cita el objetivo del PRD que atiende. Las prioridades y los valor
 - **RF-04** El sistema debe permitir que el empleado filtre los anuncios por ciudad. (O-01) *Debería*
 - **RF-05** El sistema debe permitir que el empleado vea la lista de anuncios que cumplen la búsqueda y los filtros, con el total de resultados. (O-01) *Debe*
 - **RF-06** El sistema debe permitir que el empleado quite un filtro o todos los filtros activos. (O-01) *Debería*
+- **RF-27** El sistema debe permitir que el empleado marque y desmarque un anuncio como favorito, y que la marca se conserve en su cuenta al cerrar y volver a iniciar sesión. (O-01) *Debe*
+- **RF-28** El sistema debe permitir que el empleado vea la lista de sus anuncios favoritos y los abra desde ahí. (O-01) *Debe*
 
 ### O-02 · El empleado consulta la información de un vehículo sin salir de la plataforma
 
@@ -86,5 +88,6 @@ Cada requisito cita el objetivo del PRD que atiende. Las prioridades y los valor
 
 ## Historial
 
+- 0.3.0 · 2026-11-29 · Se agregan RF-27 y RF-28 (favoritos), ligados a O-01. El equipo confirmó que los favoritos son parte del MVP.
 - 0.2.0 · 2026-11-06 · Se agrega RF-26 (no repetir anuncios al volver a obtenerlos).
 - 0.1.0 · 2026-11-06 · Primera versión, basada en el PRD 0.1.0.

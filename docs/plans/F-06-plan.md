@@ -1,0 +1,186 @@
+---
+documento: plan
+id: F-06
+titulo: Favoritos, comparación, crear anuncio y fotos
+proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
+version: 0.2.1
+fecha: 2026-11-29
+estado: borrador
+autores: [P5]
+basado_en: [requisitos 0.3.0, architectural_spine 0.1.1, modelo 0.1.0, F-06 0.1.1, F-05 0.1.2]
+---
+
+# Plan · F-06 · Favoritos, comparación, crear anuncio y fotos
+
+Tareas: [`docs/tasks/F-06-tasks.md`](../tasks/F-06-tasks.md). Spec: [F-06 · Comparar anuncios](../specs/F-06-comparar-anuncios.md). Referencia de patrón: [`docs/plans/F-01-sesion.md`](F-01-sesion.md) y `lib/services/auth_service.dart`.
+
+> **Orden de los artefactos.** El código de Favoritos se escribió **antes** que este plan; el plan documenta lo que ya existe en el repositorio y no es un diseño nuevo. En el historial de git, el commit de documentación de esta funcionalidad no precede al de código.
+
+## 1. Contexto y alcance
+
+Responsable: **P5**. Archivos propios: `favoritos_service`, `models/favorito_anuncio`, `favorites_page`, `vehicle_create_page`, `gallery_page` y una pantalla de comparación nueva.
+
+| Sub-funcionalidad | Estado | Sección |
+| --- | --- | --- |
+| Favoritos | Implementada (falta integrar con P4 y validar con Supabase real) | 3 |
+| Comparación | Implementada (falta integrar con la lista de P4) | 4 |
+| Crear anuncio y fotos | Pendiente | 5 |
+
+**Fuera de este plan:** `auth_service`, `login_*`, `app_gate` (P2); `trabajadores_service`, `admin_screen`, `worker_*` (P3); `vehiculos_service`, `models/vehiculo`, `employee_screen`, `vehicle_list_page`, `vehicle_detail_page`, `vehicle_card` (P4); tablas, políticas y `StorageService` (P1).
+
+## 2. Requisitos, decisiones y trazabilidad
+
+La spec F-06 cubre hoy **solo la comparación** (RF-12, RF-13, RF-14). Los favoritos tienen RF-27 y RF-28 desde `docs/requisitos.md` 0.3.0; crear anuncios y las fotos no tienen RF:
+
+| Sub-funcionalidad | Requisitos | Respaldo en los documentos |
+| --- | --- | --- |
+| Favoritos | **RF-27** (marcar y desmarcar, conservado en la cuenta), **RF-28** (ver la lista y abrir un anuncio), ambos *Debe* y ligados a O-01 | Tabla `favoritos` y sus políticas en `docs/modelo.md`; AD-02 (capa de servicios), AD-03 (el usuario es el de Auth) |
+| Comparación | RF-12, RF-13, RF-14 (spec F-06) | RF-10 y RF-18 para «No disponible» y las unidades |
+| Crear anuncio | **Ninguno** | `modelo.md` («la app puede escribir en `anuncios`»); contradice AD-06 |
+| Fotos | **Ninguno** | Tabla `anuncio_fotos`, bucket y AD-08; F-05 las deja fuera de alcance |
+
+Decisiones abiertas de este plan:
+
+| Id | Decisión | Estado |
+| --- | --- | --- |
+| D-1 | Favoritos no tenía RF y F-05 lo listaba como fuera de alcance. El equipo confirmó que es parte del MVP: se agregan RF-27 y RF-28 (ligados a O-01) y F-05 0.1.2 retira la exclusión. **Falta** agregar los criterios de aceptación a la spec F-06, que hoy solo cubre comparar (T-F06-10). | Cerrada en requisitos; spec pendiente |
+| D-2 | Crear anuncio desde la app contradice AD-06 y no está en el PRD (`modelo.md` lo justifica solo como decisión de P1). | Abierta |
+| D-3 | Fotos de anuncios: ningún RF las pide y F-05 no las muestra. | Abierta |
+| D-4 | Qué RF de la spec F-06 aplica a comparar desde favoritos. | Abierta |
+
+## 3. Favoritos
+
+### 3.1 Objetivo
+
+Que cada cuenta marque y desmarque anuncios como favoritos, que la marca se guarde en la tabla `favoritos` de Supabase y que todas las pantallas lean el mismo estado.
+
+### 3.2 Datos
+
+Tabla `favoritos` (`docs/modelo.md`, `supabase/schema.sql`): `usuario_id` (uuid, referencia a `usuarios`), `anuncio_id` (uuid, referencia a `anuncios`), `created_at`; llave primaria compuesta, borrado en cascada. Seguridad por filas en `supabase/policies.sql`: `favoritos_leer`, `favoritos_crear` y `favoritos_borrar`, todas con `usuario_id = auth.uid()`. No hay política de edición: un favorito se agrega o se quita.
+
+### 3.3 Arquitectura en tres capas
+
+Es el mismo patrón que `AuthService` (`lib/services/auth_service.dart`): interfaz, implementación Supabase y singleton con backend inyectable. Todo en `lib/services/favoritos_service.dart`. Solo la implementación de Supabase llama al SDK (AD-02).
+
+| Capa | Pieza | Responsabilidad |
+| --- | --- | --- |
+| Interfaz | `FavoritosBackend` | `obtenerIdsFavoritos(usuarioId)`, `agregar(usuarioId, anuncioId)`, `quitar(usuarioId, anuncioId)` |
+| Implementación | `SupabaseFavoritosBackend` | Consulta, inserta y borra en `favoritos` con `SupabaseCliente.cliente`. Todo fallo sale como `ErrorFavoritos` con el mensaje de `mensajeDeError()` (`core/errores_supabase.dart`). |
+| Singleton | `FavoritosService` | Estado en memoria y la API pública. `FavoritosService()` devuelve la instancia compartida; `FavoritosService.conBackend(backend)` existe solo para pruebas (`@visibleForTesting`). |
+
+Se usa `SupabaseCliente.cliente` (acceso estático), no una instancia: `SupabaseCliente` tiene constructor privado.
+
+### 3.4 Contrato compartido con P4
+
+Firma pactada, que **no se cambia ni se amplía**:
+
+- `Future<Set<String>> obtenerIds()`
+- `Future<void> alternar(String anuncioId)`
+
+P4 debe llamarla desde sus pantallas cuando migre su módulo a Supabase. Hasta entonces `employee_screen.dart` sigue guardando favoritos en `VehiculosService` (local) y no escribe en la tabla. El usuario se toma de `AuthService().usuarioActual?.id`; sin sesión, ambas operaciones fallan con `ErrorFavoritos`. `conBackend` acepta además un parámetro nombrado opcional `usuarioId`, solo para pruebas, que no altera el contrato.
+
+### 3.5 Memoria y concurrencia
+
+- Los ids se consultan una vez y se guardan en un `Set<String>`. `alternar` los actualiza solo cuando la operación en la base termina bien; si falla, la memoria no cambia.
+- La memoria recuerda de qué cuenta es. Si cambia la cuenta con sesión, se descarta y se vuelve a consultar. También se rechaza una consulta cuya cuenta cambió mientras esperaba.
+- Las operaciones corren **de a una**, en el orden pedido, igual que `AuthService`. Dos `alternar` seguidos sin esperar no se cruzan.
+- `obtenerIds()` devuelve una copia no modificable.
+
+### 3.6 Inserción duplicada
+
+Si `agregar` recibe el error 23505 (la pareja ya existe, por ejemplo marcada desde otro dispositivo), se trata como éxito: el resultado buscado ya se cumple. Es idempotente. Cualquier otro error se informa.
+
+### 3.7 Modelo `FavoritoAnuncio`
+
+`lib/models/favorito_anuncio.dart`: `usuarioId`, `anuncioId` (uuid, texto) y `creadoEn` (`DateTime`), con `fromMap` y `toMap` con los nombres de columna de la tabla. `fromMap` lanza `FormatException` si falta una columna: no rellena con valores supuestos (AD-05).
+
+**Por qué es un modelo aparte.** `Favorito` (`models/favorito.dart`) es del prototipo, con `id`, `idUsuario`, `idVehiculo` y `fechaAgregado` como texto suelto, y no corresponde a la tabla. Lo siguen usando `lib/services/vehiculos_service.dart` (P4) y `test/widget_test.dart`; reemplazarlo habría roto su compilación. `FavoritoAnuncio` convive con él y `favorito.dart` quedó sin cambios.
+
+### 3.8 `FavoritesPage`
+
+`lib/pages/favorites_page.dart` ahora es una página con estado:
+
+1. Al cargar llama a `FavoritosService().obtenerIds()` y cruza los ids con los anuncios de `VehiculosService().obtenerVehiculos()`.
+2. Mientras carga muestra `AppLoading`; si falla, `AppErrorView` con «Reintentar» (mensaje de `ErrorFavoritos` o de `mensajeDeError()`).
+3. El corazón de cada `VehicleCard` llama a `FavoritosService().alternar(id)`; si falla, un `SnackBar` con el mensaje. Al terminar relee los ids de la memoria, sin otra consulta.
+4. Estado vacío: el que ya tenía la página.
+
+**Compatibilidad con P4.** `employee_screen.dart` construye la página con `favoritos`, `onSelectVehicle`, `onRemoveFavorite` y `onExplore`. Para no romper esa llamada, `favoritos` y `onRemoveFavorite` pasan a ser **opcionales y se ignoran**; `onSelectVehicle` y `onExplore` siguen siendo obligatorios. Un parámetro opcional `favoritosService` permite sustituir el servicio.
+
+**TODO(P4).** `FavoritesPage` deja anotado `// TODO(P4): cuando VehiculosService use Supabase, reemplazar esta fuente de datos` en el import y en la llamada a `obtenerVehiculos()`. Mientras `VehiculosService` use ids locales (`v1`…`v10`), no coinciden con los `uuid` de `anuncios`: la página no mostrará anuncios hasta que P4 migre.
+
+### 3.9 Pruebas
+
+`test/favoritos/fake_favoritos_backend.dart` (backend en memoria, mismo patrón que `test/auth/fake_auth_backend.dart`) y `test/favoritos/favoritos_service_test.dart`: 19 pruebas.
+
+- `obtenerIds`: devuelve lo de la cuenta y no lo de otra, vacío, copia no modificable, sin sesión, fallo y reintento.
+- `alternar`: agrega, quita, dos veces deja el estado original, sin sesión, fallos de `agregar` y de `quitar` sin cambiar la memoria, dos llamadas sin esperar.
+- Memoria: una sola consulta aunque se repita `obtenerIds`, `alternar` no repite la consulta, cambio de cuenta.
+- `FavoritoAnuncio`: lectura, fila incompleta, nombres de columna.
+
+**No cubierto:** `SupabaseFavoritosBackend` (incluido el 23505) y `FavoritesPage` no tienen pruebas.
+
+### 3.10 Verificación
+
+Local (2026-11-29): las 19 pruebas pasan y la suite completa pasa (147, 1 omitida). `flutter analyze --no-pub` no reporta errores en los archivos nuevos. Se ejecutaron con un `.env` temporal copiado de `.env.example`. **No se probó contra el Supabase real**: las políticas de `favoritos` y la clave foránea a `usuarios` no se comprobaron.
+
+### 3.11 Riesgos
+
+- Sin integración de P4, los corazones de la lista no escriben en la tabla y la pestaña Favoritos queda vacía (3.8).
+- Una cuenta de Auth sin fila en `usuarios` no puede marcar favoritos (clave foránea).
+- La spec F-06 aún no tiene criterios de aceptación de favoritos (T-F06-10).
+
+## 4. Comparación
+
+Spec: [F-06](../specs/F-06-comparar-anuncios.md) (CA-1 a CA-9). Requisitos: RF-12, RF-13, RF-14. Pantalla nueva, solo de P5.
+
+### 4.1 Alcance y origen de los datos
+
+`lib/pages/vehicle_comparison_page.dart`, clase `VehicleComparisonPage`, con la convención de nombres en inglés de `pages/`. **La pantalla solo recibe y muestra**: los anuncios llegan por constructor como `List<VehiculoAnuncio>` (modelo actual de P4, `lib/models/vehiculo.dart`) y no busca anuncios ni usa otra fuente. Quién elige cuáles comparar (RF-12, marcar de 2 a 4 en la lista) y quién navega hacia aquí es tarea de la pantalla de lista, de P4, y queda por coordinar. No usa `FavoritosService` ni `StorageService`.
+
+Parámetros: `anuncios` (obligatorio), `onRemove` (opcional, avisa qué anuncio se quitó) y `onBack` (opcional): vuelve a la pantalla anterior, muestra el botón de volver de `AppTopBar` y es lo que se llama al cerrar la comparación (4.4). Es el patrón del proyecto: `VehicleDetailPage` y `VehicleCreatePage` tampoco navegan solas, avisan con `onBack` y la pantalla anfitriona cambia la vista. Si la página se abre como ruta y no se entrega `onBack`, se cierra con `Navigator.maybePop`.
+
+### 4.2 Validación del rango (2 a 4)
+
+Al construirse, si recibe **menos de 2** muestra `AppErrorView` con «Marca al menos 2 anuncios para compararlos»; si recibe **más de 4**, con «Puedes comparar hasta 4 anuncios». No falla en silencio ni lanza una excepción. Los textos son los de la spec (estado vacío y CA-4).
+
+### 4.3 Layout
+
+Una columna por anuncio y una fila por atributo, con una columna fija de rótulos. Se arma como tabla dentro de un desplazamiento horizontal, para que 4 anuncios quepan a 360 px (RNF-02). Cada columna tiene un encabezado con el título del anuncio (`titulo`) y el botón «Quitar». Se reutilizan `AppTopBar`, `AppCard`, `AppButton` y `AppErrorView`; no hay estilos nuevos.
+
+Filas, en este orden: **Marca**, **Modelo** (`linea`), **Año**, **Precio publicado** (`precioFormateado`, en COP), **Kilometraje** (`kilometrajeFormateado`, en km), **Ciudad**, **Publicador**, **Transmisión**, **Combustible**, **Color**, **Descripción**.
+
+«No disponible» se muestra cuando el color o la descripción están vacíos y cuando el precio es 0 o negativo (el formulario de creación no permite 0 y `VehiculoAnuncio.fromMap` usa 0 para un precio ausente). Nunca se muestra un valor supuesto.
+
+### 4.4 Quitar un anuncio
+
+Cada columna tiene un botón «Quitar» que siempre está habilitado.
+
+- Con **3 o 4** anuncios, retira el anuncio de la vista y llama a `onRemove`; la comparación sigue con una columna menos (CA-7).
+- Con **2** anuncios, quitar uno dejaría menos de 2: la página llama a `onRemove` con el anuncio quitado y **cierra la comparación** llamando a `onBack` (o `Navigator.maybePop` si no hay `onBack`), sin redibujarse con un solo anuncio. Quien la abrió vuelve a la lista con el otro anuncio aún marcado (A3, CA-8).
+
+La página guarda una copia de la lista para poder quitar; si el padre le pasa una lista nueva, la copia se reemplaza. El límite superior no cambia: más de 4 anuncios es un error (4.2).
+
+### 4.5 Pruebas
+
+`test/comparison/vehicle_comparison_page_test.dart` (12 pruebas): 2 anuncios, 4 anuncios, «No disponible», quitar de 3 a 2 (CA-7), «Quitar» habilitado con 2, quitar uno de dos llama a `onRemove` y a `onBack` (CA-8), lo mismo abierta como ruta sin `onBack` (la ruta se cierra), quitar de 4 a 2 y recién al penúltimo cierra, `AppErrorView` con 0, 1 y 5 anuncios, y 360 px sin desbordes.
+
+### 4.6 Diferencias con la spec F-06 (comparación)
+
+| Id | Diferencia | Estado |
+| --- | --- | --- |
+| D-5 | La primera versión deshabilitaba «Quitar» con 2 anuncios, lo que contradecía la spec (A3, CA-8: al quitar uno de dos se vuelve a la lista con el otro marcado). | **Resuelta (2026-11-29): se corrigió el código para seguir la spec.** Ahora «Quitar» está siempre habilitado y, con 2, cierra la comparación (4.4). La spec no cambió. |
+| D-6 | La spec fija las filas (tipo de vehículo, marca, modelo, año, kilometraje, ciudad, precio publicado, publicador). `VehiculoAnuncio` no tiene tipo de vehículo, y el diseño agrega transmisión, combustible, color y descripción. | Abierta |
+| D-7 | `VehiculoAnuncio.fromMap` rellena año, kilometraje, ciudad, transmisión y combustible con valores por defecto: una ausencia real no se distingue y no puede mostrarse «No disponible» (RF-10, AD-05). Solo el color, la descripción y, por convención, el precio sí. Lo resuelve P4 en el modelo. | Abierta |
+| D-8 | CA-1 (botón «Comparar» desactivado con un anuncio) y CA-4 (aviso del quinto) pertenecen a la pantalla de selección, no a esta. | Pendiente de coordinar con P4 |
+
+## 5. Crear anuncio y fotos
+
+**Pendiente.** Sin requisitos (D-2, D-3). Archivos previstos: `vehicle_create_page.dart` y `StorageService` (P1).
+
+## Historial
+
+- 0.2.1 · 2026-11-29 · D-5 resuelta: el código se corrigió para seguir la spec (quitar con 2 anuncios cierra la comparación). Secciones 4.1, 4.4, 4.5 y 4.6 actualizadas. D-6, D-7 y D-8 siguen abiertas.
+- 0.2.0 · 2026-11-29 · Se completa la sección de Comparación con el diseño de `VehicleComparisonPage` y sus diferencias con la spec (D-5 a D-8).
+- 0.1.1 · 2026-11-29 · Favoritos queda ligado a RF-27 y RF-28; D-1 cerrada en requisitos.
+- 0.1.0 · 2026-11-29 · Primera versión. Documenta el módulo de Favoritos ya implementado; Comparación y Crear anuncio y fotos quedan pendientes.
