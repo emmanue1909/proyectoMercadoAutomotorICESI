@@ -44,6 +44,17 @@ class FakeAuthBackend implements AuthBackend {
   int intentosDeInicio = 0;
   int cierres = 0;
 
+  final StreamController<void> _terminadas = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get sesionTerminada => _terminadas.stream;
+
+  /// Simula que la sesión termina sin que la aplicación lo pida.
+  void terminarSesion() {
+    idSesion = null;
+    _terminadas.add(null);
+  }
+
   @override
   Future<String> iniciarSesion({
     required String correo,

@@ -1,7 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show
+        AuthChangeEvent,
+        AuthException,
+        AuthRetryableFetchException,
+        SupabaseClient;
 
+import '../core/supabase_cliente.dart';
 import '../models/usuario.dart';
 
 /// Roles que dan acceso a la aplicación.
@@ -9,8 +16,8 @@ enum RolUsuario { empleado, administrador }
 
 /// Único punto donde el texto del rol se convierte en [RolUsuario].
 ///
-/// PROVISIONAL (decisión D-1): usa los valores del contrato del reparto.
-/// Cualquier otro valor, incluso con otras mayúsculas, no da acceso.
+/// Son los valores que admite la columna `rol` (`docs/modelo.md`).
+/// Cualquier otro, incluso con otras mayúsculas, no da acceso.
 RolUsuario? _rolDesdeTexto(Object? valor) {
   switch (valor) {
     case 'empleado':
@@ -64,34 +71,135 @@ abstract class AuthBackend {
   Future<String?> idSesionActual();
 
   Future<void> cerrarSesion();
+
+  /// Avisa cada vez que el proveedor se queda sin sesión, la haya cerrado
+  /// esta aplicación o no.
+  Stream<void> get sesionTerminada;
 }
 
-/// Backend usado mientras no exista la integración real. Nunca da acceso.
-class _BackendSinConfigurar implements AuthBackend {
-  const _BackendSinConfigurar();
+/// Backend real: Supabase Auth y la fila propia de `usuarios`.
+///
+/// Todo fallo sale como [ErrorAutenticacion].
+class SupabaseAuthBackend implements AuthBackend {
+  /// Si no se entrega [cliente], usa el que inicializa `main.dart`. Se pide
+  /// en cada operación, así que crear el backend no exige tenerlo listo.
+  SupabaseAuthBackend({SupabaseClient Function()? cliente})
+      : _cliente = cliente ?? _clienteCompartido;
+
+  static SupabaseClient _clienteCompartido() => SupabaseCliente.cliente;
+
+  static const String _columnas =
+      'id, nombre, correo, rol, telefono, sucursal, activo';
+
+  final SupabaseClient Function() _cliente;
 
   @override
   Future<String> iniciarSesion({
     required String correo,
     required String contrasena,
-  }) async {
-    throw const ErrorAutenticacion(TipoErrorAuth.inesperado);
+  }) {
+    return _traducir(() async {
+      final respuesta = await _cliente().auth.signInWithPassword(
+            email: correo,
+            password: contrasena,
+          );
+      final usuario = respuesta.user;
+      if (usuario == null || respuesta.session == null) {
+        throw const ErrorAutenticacion(TipoErrorAuth.inesperado);
+      }
+      return usuario.id;
+    });
   }
 
+  /// Un fallo de la consulta lanza; `null` significa que no hay fila visible.
   @override
-  Future<Map<String, dynamic>?> obtenerFilaUsuario(String id) async => null;
+  Future<Map<String, dynamic>?> obtenerFilaUsuario(String id) {
+    return _traducir(
+      () => _cliente()
+          .from('usuarios')
+          .select(_columnas)
+          .eq('id', id)
+          .maybeSingle(),
+    );
+  }
 
+  /// La sesión guardada puede estar vencida; en ese caso se renueva antes de
+  /// darla por buena. `null` si no hay sesión o el proveedor la rechazó.
   @override
-  Future<String?> idSesionActual() async => null;
+  Future<String?> idSesionActual() {
+    return _traducir(() async {
+      final auth = _cliente().auth;
+      try {
+        final sesion = await auth.getSession();
+        return sesion?.user.id;
+      } on AuthException {
+        // Cuando la renovación se rechaza, el SDK ya eliminó la sesión.
+        if (auth.currentSession == null) return null;
+        rethrow;
+      }
+    });
+  }
 
+  /// El SDK borra la sesión local antes de avisar al servidor, así que puede
+  /// fallar habiendo cerrado: [AuthService] lo comprueba.
   @override
-  Future<void> cerrarSesion() async {}
+  Future<void> cerrarSesion() =>
+      _traducir(() => _cliente().auth.signOut());
+
+  /// Incluye los cierres que no pasan por [cerrarSesion]: los que hace el SDK
+  /// al rechazarse una renovación y, en web, los que llegan de otra pestaña.
+  @override
+  Stream<void> get sesionTerminada {
+    final auth = _cliente().auth;
+    return auth.onAuthStateChange
+        // Un fallo al renovar llega como error y no cierra la sesión.
+        .handleError((Object _) {})
+        // El SDK repite avisos antiguos al suscribirse: solo cuenta si ahora
+        // mismo no hay sesión.
+        .where(
+          (cambio) =>
+              cambio.event == AuthChangeEvent.signedOut &&
+              auth.currentSession == null,
+        )
+        .map((_) {});
+  }
+
+  Future<T> _traducir<T>(Future<T> Function() operacion) async {
+    try {
+      return await operacion();
+    } on ErrorAutenticacion {
+      rethrow;
+    } catch (error) {
+      throw ErrorAutenticacion(_tipoDe(error));
+    }
+  }
+
+  TipoErrorAuth _tipoDe(Object error) {
+    if (error is AuthRetryableFetchException) {
+      // Sin código HTTP no hubo respuesta; con código, falló el servidor.
+      return error.statusCode == null
+          ? TipoErrorAuth.sinConexion
+          : TipoErrorAuth.inesperado;
+    }
+    if (error is AuthException) {
+      return error.code == 'invalid_credentials'
+          ? TipoErrorAuth.credencialesIncorrectas
+          : TipoErrorAuth.inesperado;
+    }
+    // La base de datos no comparte un tipo de error de red entre web y las
+    // demás plataformas, así que se reconoce por el texto.
+    final texto = error.toString().toLowerCase();
+    final esDeRed = error is TimeoutException ||
+        texto.contains('clientexception') ||
+        texto.contains('socketexception') ||
+        texto.contains('failed host lookup');
+    return esDeRed ? TipoErrorAuth.sinConexion : TipoErrorAuth.inesperado;
+  }
 }
 
 /// Sesión de la aplicación. Solo hay usuario cuando su fila fue validada.
 class AuthService {
-  static final AuthService _instance =
-      AuthService._(const _BackendSinConfigurar());
+  static final AuthService _instance = AuthService._(SupabaseAuthBackend());
   factory AuthService() => _instance;
   AuthService._(this._backend);
 
@@ -110,6 +218,11 @@ class AuthService {
 
   /// Aumenta con cada cierre pedido, aunque todavía espere su turno.
   int _cierresPedidos = 0;
+
+  StreamSubscription<void>? _vigilancia;
+
+  /// Aumenta cada vez que el proveedor avisa que se quedó sin sesión.
+  int _sesionesTerminadas = 0;
 
   Usuario? get usuarioActual => _usuario;
   RolUsuario? get rolActual => _rol;
@@ -200,10 +313,15 @@ class AuthService {
 
     // El proveedor ya abrió una sesión: si algo falla desde aquí, se descarta.
     try {
+      _vigilarSesion();
+      final terminadas = _sesionesTerminadas;
       final fila = await _backend.obtenerFilaUsuario(id);
       final (usuario, rol) = _validarFila(id, fila);
-      // Sin ningún `await` entre esta comprobación y la publicación.
+      // Sin ningún `await` entre estas comprobaciones y la publicación.
       comprobarVigencia();
+      if (terminadas != _sesionesTerminadas) {
+        throw const ErrorAutenticacion(TipoErrorAuth.inesperado);
+      }
       _publicar(usuario, rol);
     } catch (error) {
       await _descartarSesion();
@@ -214,16 +332,18 @@ class AuthService {
   Future<void> _restaurar(bool Function() cancelada) async {
     if (cancelada()) return;
     try {
+      _vigilarSesion();
       final id = await _backend.idSesionActual();
       if (cancelada()) return;
       if (id == null) {
         _publicar(null, null);
         return;
       }
+      final terminadas = _sesionesTerminadas;
       final fila = await _backend.obtenerFilaUsuario(id);
       final (usuario, rol) = _validarFila(id, fila);
-      // Sin ningún `await` entre esta comprobación y la publicación.
-      if (cancelada()) return;
+      // Sin ningún `await` entre estas comprobaciones y la publicación.
+      if (cancelada() || terminadas != _sesionesTerminadas) return;
       _publicar(usuario, rol);
     } catch (error) {
       // El cierre que canceló la recuperación decide cómo queda la sesión.
@@ -246,6 +366,16 @@ class AuthService {
       if (await _sigueAbierta()) throw _comoErrorAutenticacion(error);
     }
     _publicar(null, null);
+  }
+
+  /// Empieza a atender los avisos del proveedor, una sola vez. Se hace antes
+  /// de dar el primer acceso y no al crear el servicio, porque el cliente
+  /// puede no estar listo todavía.
+  void _vigilarSesion() {
+    _vigilancia ??= _backend.sesionTerminada.listen((_) {
+      _sesionesTerminadas++;
+      _publicar(null, null);
+    });
   }
 
   /// Se valida la fila antes de usar [Usuario.fromMap], porque ese

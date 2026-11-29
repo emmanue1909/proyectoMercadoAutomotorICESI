@@ -167,8 +167,44 @@ void main() {
     });
   });
 
-  test('el backend por defecto no recupera ninguna sesión', () async {
-    await AuthService().restaurarSesion();
+  group('El proveedor termina la sesión mientras se valida la cuenta', () {
+    test('al recuperar, no llega a dar acceso', () async {
+      final espera = backend.esperaAlLeerFila = Completer<void>();
+      final restauracion = resultado(auth.restaurarSesion());
+      await pumpEventQueue();
+
+      backend.terminarSesion();
+      await pumpEventQueue();
+      espera.complete();
+
+      expect(await restauracion, 'ok');
+      await pumpEventQueue();
+      esperarSinAcceso();
+      expect(cambios, isEmpty);
+    });
+
+    test('al iniciar sesión, no llega a dar acceso', () async {
+      final espera = backend.esperaAlLeerFila = Completer<void>();
+      final envio = resultado(
+        auth.iniciarSesion(correo: correoPrueba, contrasena: contrasenaPrueba),
+      );
+      await pumpEventQueue();
+
+      backend.terminarSesion();
+      await pumpEventQueue();
+      espera.complete();
+
+      expect(await envio, 'inesperado');
+      await pumpEventQueue();
+      esperarSinAcceso();
+      expect(cambios, isEmpty);
+    });
+  });
+
+  test('sin Supabase inicializado, el servicio compartido no da acceso',
+      () async {
+    expect(await resultado(AuthService().restaurarSesion()), 'inesperado');
     expect(AuthService().estadoSesion, EstadoSesion.sinSesion);
+    expect(AuthService().usuarioActual, isNull);
   });
 }

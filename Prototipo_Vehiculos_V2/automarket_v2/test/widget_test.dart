@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:automarket_v2/main.dart';
 import 'package:automarket_v2/screens/admin_screen.dart';
 import 'package:automarket_v2/screens/app_gate.dart';
@@ -67,12 +69,27 @@ void main() {
     expect(fav.idVehiculo, vehiculo.id);
   });
 
-  // Usa la app real con el backend por defecto: sin red y sin sesión.
+  // Usa la app y el backend reales. Supabase apunta a una dirección local a la
+  // que no se llama, y no tiene sesión guardada: no necesita red ni `.env`.
   testWidgets('1. Entrar: la app comprueba la sesión y, sin ella, muestra el login', (WidgetTester tester) async {
     void esperarSinModulos() {
       expect(find.byType(EmployeeScreen, skipOffstage: false), findsNothing);
       expect(find.byType(AdminScreen, skipOffstage: false), findsNothing);
     }
+
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(
+      () => Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        publishableKey: 'llave-de-prueba',
+        authOptions: const FlutterAuthClientOptions(
+          localStorage: EmptyLocalStorage(),
+          detectSessionInUri: false,
+          autoRefreshToken: false,
+        ),
+      ),
+    );
+    addTearDown(() => tester.runAsync(() => Supabase.instance.dispose()));
 
     await tester.pumpWidget(const AutoMarketApp());
     expect(find.byType(AppGate), findsOneWidget);

@@ -335,6 +335,29 @@ void main() {
       expect(navegador(tester).canPop(), isFalse);
     });
 
+    testWidgets('si el proveedor termina la sesión, bloquea sin que se pida',
+        (tester) async {
+      await arrancar(tester);
+      showDialog<void>(
+        context: tester.element(find.text(_moduloEmpleado)),
+        barrierDismissible: false,
+        builder: (_) => const AlertDialog(title: Text('diálogo abierto')),
+      );
+      await tester.pumpAndSettle();
+
+      backend.terminarSesion();
+      await tester.pumpAndSettle();
+
+      expect(auth.estadoSesion, EstadoSesion.sinSesion);
+      expect(auth.rolActual, isNull);
+      expect(find.text('diálogo abierto'), findsNothing);
+      esperarLogin();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      esperarLogin();
+    });
+
     testWidgets('un cierre fallido conserva el módulo y la navegación',
         (tester) async {
       await arrancar(tester);
