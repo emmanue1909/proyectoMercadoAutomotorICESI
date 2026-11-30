@@ -1,8 +1,8 @@
 ---
 id: F-05
 titulo: Ver la ficha de un anuncio
-version: 0.1.1
-fecha: 2026-11-06
+version: 0.1.2
+fecha: 2026-11-29
 estado: borrador
 autores: [Equipo del proyecto]
 requisitos: [RF-07, RF-08, RF-09, RF-10, RF-11]
@@ -61,8 +61,9 @@ El empleado consulta toda la información disponible de un vehículo, con su pre
 ## Fuera de alcance
 
 - Contactar al publicador desde la plataforma.
-- Guardar anuncios como favoritos.
 - Mostrar fotos del anuncio.
+
+Nota: guardar anuncios como favoritos (RF-27, RF-28) ya no queda fuera de alcance. No es parte de la ficha; sus criterios de aceptación se definen en la spec F-06 y no se repiten aquí.
 
 ## Preguntas abiertas
 
@@ -72,5 +73,6 @@ El empleado consulta toda la información disponible de un vehículo, con su pre
 
 ## Historial
 
+- 0.1.2 · 2026-11-29 · Se retira «Guardar anuncios como favoritos» de fuera de alcance: pasa a RF-27 y RF-28, con criterios en F-06.
 - 0.1.1 · 2026-11-06 · El tiempo de respuesta queda como deseable, igual que su requisito.
 - 0.1.0 · 2026-11-06 · Primera versión.

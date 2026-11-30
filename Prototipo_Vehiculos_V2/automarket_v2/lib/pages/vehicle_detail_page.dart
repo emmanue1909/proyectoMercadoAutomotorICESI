@@ -9,6 +9,12 @@ class VehicleDetailPage extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onContactSeller;
 
+  /// Pide ver las fotos del anuncio. La ficha no navega: avisa.
+  final VoidCallback? onVerFotos;
+
+  /// Abre el anuncio original en su portal de origen (RF-11, CA-6).
+  final VoidCallback? onOpenOriginal;
+
   const VehicleDetailPage({
     Key? key,
     required this.vehiculo,
@@ -16,6 +22,8 @@ class VehicleDetailPage extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onBack,
     this.onContactSeller,
+    this.onVerFotos,
+    this.onOpenOriginal,
   }) : super(key: key);
 
   @override
@@ -36,14 +44,33 @@ class VehicleDetailPage extends StatelessWidget {
                 variant: isFavorite ? AppButtonVariant.danger : AppButtonVariant.outlined,
                 onPressed: onToggleFavorite,
               ),
-              const SizedBox(width: 12),
-              if (onContactSeller != null)
+              if (onVerFotos != null) ...[
+                const SizedBox(width: 12),
+                AppButton(
+                  label: 'Ver fotos',
+                  icon: Icons.photo_library_outlined,
+                  variant: AppButtonVariant.outlined,
+                  onPressed: onVerFotos,
+                ),
+              ],
+              if (onOpenOriginal != null || vehiculo.tieneUrlOriginal) ...[
+                const SizedBox(width: 12),
+                AppButton(
+                  label: 'Ver anuncio original',
+                  icon: Icons.open_in_new,
+                  variant: AppButtonVariant.outlined,
+                  onPressed: onOpenOriginal,
+                ),
+              ],
+              if (onContactSeller != null) ...[
+                const SizedBox(width: 12),
                 AppButton(
                   label: 'Contactar Vendedor',
                   icon: Icons.chat_bubble_outline,
                   variant: AppButtonVariant.primary,
                   onPressed: onContactSeller,
                 ),
+              ],
             ],
           ),
 
@@ -95,13 +122,28 @@ class VehicleDetailPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        vehiculo.precioFormateado,
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                        ),
+                      // Rótulo formal "Precio publicado" (RF-08, CA-2)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Precio publicado',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            vehiculo.precioFormateado,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -110,6 +152,21 @@ class VehicleDetailPage extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             vehiculo.ubicacion,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade700,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          const Icon(Icons.person_outline, size: 18, color: Colors.grey),
+                          const SizedBox(width: 4),
+                          Text(
+                            vehiculo.tienePublicadorNombre
+                                ? 'Publicador: ${vehiculo.publicadorNombre}'
+                                : (vehiculo.tienePublicador
+                                    ? 'Publicador: ${vehiculo.publicador}'
+                                    : 'Publicador: No disponible'),
                             style: TextStyle(
                               fontSize: 14,
                               color: Colors.grey.shade700,
@@ -174,7 +231,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.calendar_today,
                   label: 'Año / Modelo',
-                  value: '${vehiculo.ano}',
+                  value: vehiculo.anoTexto, // P5: el año puede ser «No disponible»
                 ),
               ),
               const SizedBox(width: 14),
@@ -182,7 +239,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.palette_outlined,
                   label: 'Color de Carrocería',
-                  value: vehiculo.color ?? 'Gris',
+                  value: vehiculo.color, // P5: «No disponible» si falta, no 'Gris'
                 ),
               ),
               const SizedBox(width: 14),
@@ -190,7 +247,40 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.person_pin_outlined,
                   label: 'Publicado por',
-                  value: vehiculo.publicador,
+                  value: vehiculo.publicadorDisplay,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // Fila adicional de trazabilidad del portal (F-05)
+          Row(
+            children: [
+              Expanded(
+                child: VehicleSpecTile(
+                  icon: Icons.directions_car_filled_outlined,
+                  label: 'Tipo de Vehículo',
+                  value: vehiculo.tipoVehiculoTexto,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: VehicleSpecTile(
+                  icon: Icons.public,
+                  label: 'Portal de Origen',
+                  value: vehiculo.portalOrigenTexto,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: VehicleSpecTile(
+                  icon: Icons.access_time,
+                  label: 'Fecha de Obtención',
+                  value: vehiculo.fechaObtencion != null
+                      ? '${vehiculo.fechaObtencion!.day.toString().padLeft(2, '0')}/${vehiculo.fechaObtencion!.month.toString().padLeft(2, '0')}/${vehiculo.fechaObtencion!.year}'
+                      : VehiculoAnuncio.noDisponible,
                 ),
               ),
             ],
@@ -220,9 +310,8 @@ class VehicleDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  vehiculo.descripcion != null && vehiculo.descripcion!.isNotEmpty
-                      ? vehiculo.descripcion!
-                      : 'Vehículo en óptimas condiciones mecánicas y de latonería. Mantenimientos preventivos al día. Documentación lista para traspaso sin multas ni pignoraciones.',
+                  // P5: sin descripción se muestra «No disponible», no un texto supuesto.
+                  vehiculo.descripcion,
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.grey.shade800,

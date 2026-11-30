@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import '../core/errores_supabase.dart';
+import '../models/filtros_vehiculo.dart';
 import '../models/vehiculo.dart';
+import '../services/favoritos_service.dart';
 import '../services/vehiculos_service.dart';
 import '../widgets/widgets.dart';
 import '../pages/vehicle_list_page.dart';
 import '../pages/vehicle_detail_page.dart';
-import '../pages/vehicle_create_page.dart';
+import '../pages/vehicle_photos_page.dart';
 import '../pages/favorites_page.dart';
-import '../pages/gemini_page.dart';
-import 'login_screen.dart';
+import '../services/auth_service.dart';
 
 enum MainFlowView {
   lista,
   detalle,
-  crear,
+  fotos,
 }
 
 class EmployeeScreen extends StatefulWidget {
@@ -24,20 +26,19 @@ class EmployeeScreen extends StatefulWidget {
 
 class _EmployeeScreenState extends State<EmployeeScreen> {
   final VehiculosService _service = VehiculosService();
+  final FavoritosService _favoritos = FavoritosService();
 
   // Estado que vive en la Screen anfitriona
   List<VehiculoAnuncio> _vehiculos = [];
   List<String> _favoritosIds = [];
   bool _cargando = true;
+  String? _error;
 
   int _selectedTabIndex = 0;
   MainFlowView _currentFlowView = MainFlowView.lista;
   VehiculoAnuncio? _selectedVehiculo;
   String _searchQuery = '';
-
-  // Estado de Estimador IA Gemini
-  bool _cargandoIA = false;
-  Map<String, dynamic>? _geminiResultado;
+  FiltrosVehiculo _filtros = FiltrosVehiculo.vacio;
 
   @override
   void initState() {
@@ -45,14 +46,33 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     _cargarDatos();
   }
 
+  /// Los fallos propios de los servicios ya traen su texto; el resto lo
+  /// traduce `mensajeDeError`.
+  String _mensaje(Object error) {
+    if (error is ErrorVehiculos) return error.mensaje;
+    if (error is ErrorFavoritos) return error.mensaje;
+    return mensajeDeError(error);
+  }
+
   Future<void> _cargarDatos() async {
-    setState(() => _cargando = true);
-    final lista = await _service.obtenerVehiculos();
-    final favs = await _service.obtenerFavoritosIds();
-    if (mounted) {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final lista = await _service.obtenerVehiculos();
+      if (!mounted) return;
+      final favs = await _favoritos.obtenerIds();
+      if (!mounted) return;
       setState(() {
         _vehiculos = lista;
-        _favoritosIds = favs;
+        _favoritosIds = favs.toList();
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _mensaje(e);
         _cargando = false;
       });
     }
@@ -65,6 +85,40 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     });
   }
 
+  void _onFiltrosChanged(FiltrosVehiculo filtros) {
+    setState(() {
+      _filtros = filtros;
+    });
+  }
+
+  void _onLimpiarFiltros() {
+    setState(() {
+      _filtros = FiltrosVehiculo.vacio;
+    });
+  }
+
+  void _onOpenOriginal(VehiculoAnuncio vehiculo) {
+    final url = vehiculo.urlOriginal;
+    if (url == null || url.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('No hay enlace al anuncio original disponible'),
+          ),
+        );
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Abriendo anuncio original: $url'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
   void _onSelectVehicle(VehiculoAnuncio v) {
     setState(() {
       _selectedVehiculo = v;
@@ -72,10 +126,12 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     });
   }
 
-  void _onNavigateToCreate() {
-    setState(() {
-      _currentFlowView = MainFlowView.crear;
-    });
+  void _onVerFotos() {
+    setState(() => _currentFlowView = MainFlowView.fotos);
+  }
+
+  void _onBackToDetail() {
+    setState(() => _currentFlowView = MainFlowView.detalle);
   }
 
   void _onBackToList() {
@@ -85,39 +141,24 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     });
   }
 
-  Future<void> _onCreateVehicle(VehiculoAnuncio nuevo) async {
-    await _service.agregarVehiculo(nuevo);
-    final listaActualizada = await _service.obtenerVehiculos();
-    if (!mounted) return;
-
-    setState(() {
-      _vehiculos = listaActualizada;
-      _currentFlowView = MainFlowView.lista;
-      _selectedVehiculo = null;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Vehículo "${nuevo.titulo}" publicado exitosamente.'),
-        backgroundColor: Colors.green.shade700,
-      ),
-    );
-  }
-
   Future<void> _onToggleFavorite(VehiculoAnuncio vehiculo) async {
     final yaEsFavorito = _favoritosIds.contains(vehiculo.id);
 
-    setState(() {
-      if (yaEsFavorito) {
-        _favoritosIds.remove(vehiculo.id);
-      } else {
-        _favoritosIds.add(vehiculo.id);
-      }
-    });
+    try {
+      await _favoritos.alternar(vehiculo.id);
+      if (!mounted) return;
+      final ids = await _favoritos.obtenerIds();
+      if (!mounted) return;
+      setState(() => _favoritosIds = ids.toList());
+    } catch (e) {
+      // El corazón no cambia: el estado solo se actualiza si alternar sale bien.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(_mensaje(e))));
+      return;
+    }
 
-    await _service.guardarFavoritosIds(_favoritosIds);
-
-    if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -130,6 +171,17 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
         backgroundColor: yaEsFavorito ? Colors.grey.shade800 : Colors.red.shade700,
       ),
     );
+  }
+
+  /// Relee los ids del servicio cuando otra pantalla los cambió (FavoritesPage).
+  Future<void> _releerFavoritos() async {
+    try {
+      final ids = await _favoritos.obtenerIds();
+      if (!mounted) return;
+      setState(() => _favoritosIds = ids.toList());
+    } catch (_) {
+      // El contador queda como estaba; FavoritesPage ya mostró su error.
+    }
   }
 
   void _onContactSeller(VehiculoAnuncio vehiculo) {
@@ -172,92 +224,41 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     );
   }
 
-  Future<void> _onConsultarIA(String query) async {
-    setState(() {
-      _cargandoIA = true;
-      _geminiResultado = null;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 650));
-    if (!mounted) return;
-
-    final lower = query.toLowerCase();
-    String vehiculo = 'Vehículo Consultado';
-    String rango = '\$ 55.000.000 - \$ 62.000.000 COP';
-    String precioSugerido = '\$ 58.500.000 COP';
-    String demanda = 'Media';
-    String depreciacion = '9.2% anual';
-    String recomendacion = 'Precio acorde a mercado promedio.';
-
-    if (lower.contains('mazda 3') || lower.contains('mazda')) {
-      vehiculo = 'Mazda 3 (Modelo 2019)';
-      rango = '\$ 64.000.000 - \$ 68.000.000 COP';
-      precioSugerido = '\$ 66.000.000 COP';
-      demanda = 'Alta (Excelente rotación en Colombia)';
-      depreciacion = '7.5% anual (Baja depreciación)';
-      recomendacion = 'Vehículo muy apetecido en el mercado de usados. Se recomienda verificar historial de mantenimientos en concesionario y kilometraje menor a 60.000 km.';
-    } else if (lower.contains('tracker') || lower.contains('chevrolet')) {
-      vehiculo = 'Chevrolet Tracker (Modelo 2021)';
-      rango = '\$ 70.000.000 - \$ 75.000.000 COP';
-      precioSugerido = '\$ 72.500.000 COP';
-      demanda = 'Alta (Segmento SUV familiar)';
-      depreciacion = '8.0% anual';
-      recomendacion = 'Gran demanda por tecnología y espacio. Buen margen de retoma si se adquiere por debajo de \$69.000.000 COP.';
-    } else if (lower.contains('duster') || lower.contains('renault')) {
-      vehiculo = 'Renault Duster (Modelo 2020)';
-      rango = '\$ 58.000.000 - \$ 63.000.000 COP';
-      precioSugerido = '\$ 60.000.000 COP';
-      demanda = 'Muy Alta (Líder en repuestos y mantenimiento económico)';
-      depreciacion = '8.5% anual';
-      recomendacion = 'Alta liquidez. Fácil de revender en menos de 20 días en patio.';
-    } else if (lower.contains('toyota') || lower.contains('corolla')) {
-      vehiculo = 'Toyota Corolla / Hilux';
-      rango = '\$ 85.000.000 - \$ 95.000.000 COP';
-      precioSugerido = '\$ 90.000.000 COP';
-      demanda = 'Sobresaliente (Mínima depreciación)';
-      depreciacion = '5.0% anual';
-      recomendacion = 'Excelente retención de valor. Margen asegurado para compra directa.';
-    } else {
-      vehiculo = query;
-      rango = '\$ 48.000.000 - \$ 54.000.000 COP';
-      precioSugerido = '\$ 51.000.000 COP';
-      demanda = 'Moderada';
-      depreciacion = '9.0% anual';
-      recomendacion = 'Verificar peritaje mecánico y estado de carrocería antes de realizar la oferta.';
+  Future<void> _cerrarSesion() async {
+    try {
+      await AuthService().cerrarSesion();
+    } on ErrorAutenticacion {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cerrar la sesión')),
+      );
     }
-
-    setState(() {
-      _cargandoIA = false;
-      _geminiResultado = {
-        'vehiculo': vehiculo,
-        'rango': rango,
-        'precioSugerido': precioSugerido,
-        'demanda': demanda,
-        'depreciacion': depreciacion,
-        'recomendacion': recomendacion,
-        'fecha': DateTime.now(),
-      };
-    });
   }
 
   Widget _buildBody() {
     if (_cargando) {
-      return const Center(child: CircularProgressIndicator());
+      return const AppLoading(mensaje: 'Cargando anuncios...');
+    }
+    if (_error != null) {
+      return AppErrorView(mensaje: _error!, onRetry: _cargarDatos);
     }
 
-    // Tab 0: Recorrido Principal (Entrar -> Ver Lista -> Abrir Detalle -> Crear Algo)
+    // Tab 0: Recorrido Principal (Entrar -> Ver Lista -> Abrir Detalle)
     if (_selectedTabIndex == 0) {
       switch (_currentFlowView) {
         case MainFlowView.lista:
           final filtrados = _vehiculos.where((v) {
-            if (_searchQuery.isEmpty) return true;
-            final q = _searchQuery.toLowerCase();
-            return v.marca.toLowerCase().contains(q) ||
-                v.linea.toLowerCase().contains(q) ||
-                v.titulo.toLowerCase().contains(q) ||
-                v.ubicacion.toLowerCase().contains(q) ||
-                v.publicador.toLowerCase().contains(q) ||
-                v.combustible.toLowerCase().contains(q);
+            if (_searchQuery.isNotEmpty) {
+              final q = _searchQuery.toLowerCase();
+              final cumpleTexto = v.marca.toLowerCase().contains(q) ||
+                  v.linea.toLowerCase().contains(q) ||
+                  v.titulo.toLowerCase().contains(q) ||
+                  v.ubicacion.toLowerCase().contains(q) ||
+                  v.publicador.toLowerCase().contains(q) ||
+                  v.combustible.toLowerCase().contains(q);
+              if (!cumpleTexto) return false;
+            }
+            return _filtros.cumple(v);
           }).toList();
 
           return VehicleListPage(
@@ -267,12 +268,37 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             onSearchChanged: _onSearchChanged,
             onSelectVehicle: _onSelectVehicle,
             onToggleFavorite: _onToggleFavorite,
-            onNavigateToCreate: _onNavigateToCreate,
+            filtros: _filtros,
+            onFiltrosChanged: _onFiltrosChanged,
+            onLimpiarFiltros: _onLimpiarFiltros,
+            todosLosVehiculos: _vehiculos,
           );
 
         case MainFlowView.detalle:
           if (_selectedVehiculo == null) {
-            return const Center(child: Text('Ningún vehículo seleccionado'));
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.info_outline, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Este anuncio ya no está disponible',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F2041),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'Volver a la lista',
+                    icon: Icons.arrow_back,
+                    onPressed: _onBackToList,
+                  ),
+                ],
+              ),
+            );
           }
           return VehicleDetailPage(
             vehiculo: _selectedVehiculo!,
@@ -280,18 +306,29 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             onToggleFavorite: () => _onToggleFavorite(_selectedVehiculo!),
             onBack: _onBackToList,
             onContactSeller: () => _onContactSeller(_selectedVehiculo!),
+            onVerFotos: _onVerFotos,
+            onOpenOriginal: () => _onOpenOriginal(_selectedVehiculo!),
           );
 
-        case MainFlowView.crear:
-          return VehicleCreatePage(
-            onCreate: _onCreateVehicle,
-            onCancel: _onBackToList,
+        case MainFlowView.fotos:
+          if (_selectedVehiculo == null) {
+            return const Center(child: Text('Ningún vehículo seleccionado'));
+          }
+          return VehiclePhotosPage(
+            vehiculo: _selectedVehiculo!,
+            onBack: _onBackToDetail,
           );
       }
     }
 
     // Tab 1: Favoritos
     if (_selectedTabIndex == 1) {
+      if (_currentFlowView == MainFlowView.fotos && _selectedVehiculo != null) {
+        return VehiclePhotosPage(
+          vehiculo: _selectedVehiculo!,
+          onBack: _onBackToDetail,
+        );
+      }
       if (_currentFlowView == MainFlowView.detalle && _selectedVehiculo != null) {
         return VehicleDetailPage(
           vehiculo: _selectedVehiculo!,
@@ -299,14 +336,13 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
           onToggleFavorite: () => _onToggleFavorite(_selectedVehiculo!),
           onBack: _onBackToList,
           onContactSeller: () => _onContactSeller(_selectedVehiculo!),
+          onVerFotos: _onVerFotos,
         );
       }
 
-      final vehiculosFavoritos = _vehiculos.where((v) => _favoritosIds.contains(v.id)).toList();
       return FavoritesPage(
-        favoritos: vehiculosFavoritos,
         onSelectVehicle: _onSelectVehicle,
-        onRemoveFavorite: _onToggleFavorite,
+        onCambio: _releerFavoritos,
         onExplore: () {
           setState(() {
             _selectedTabIndex = 0;
@@ -315,13 +351,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
         },
       );
     }
-
-    // Tab 2: Estimación Gemini IA
-    return GeminiPage(
-      isLoading: _cargandoIA,
-      resultado: _geminiResultado,
-      onConsultar: _onConsultarIA,
-    );
+    return const SizedBox.shrink();
   }
 
   @override
@@ -340,25 +370,16 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                 _selectedVehiculo = null;
               });
             },
-            onLogout: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-              );
-            },
+            onLogout: _cerrarSesion,
             items: [
               const SidebarItemData(
                 icon: Icons.search,
-                label: 'Explorar (Scraping)',
+                label: 'Explorar',
               ),
               SidebarItemData(
                 icon: Icons.favorite,
                 label: 'Favoritos',
                 badgeCount: _favoritosIds.length,
-              ),
-              const SidebarItemData(
-                icon: Icons.psychology,
-                label: 'Estimación (IA)',
               ),
             ],
           ),
