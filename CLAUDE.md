@@ -1,116 +1,285 @@
 # CLAUDE.md
 
-Guía para Claude Code en este repositorio. Fuente: los documentos de `docs/`. La propuesta original (`Statement_y_solucion_enfoque_usuario_experiencia (1).docx`) no está en el repositorio. El alcance del MVP lo fija `docs/prd.md`; si este archivo y los documentos difieren, prevalecen los documentos y se avisa al usuario.
+Guía de trabajo para Claude Code en este repositorio. Describe el estado del código al **2026-11-30**. La presentación, la instalación y la preparación de Supabase están en [`README.md`](README.md).
 
-## Qué es la app
+## Fuentes de verdad
 
-**Plataforma inteligente para el análisis del mercado automotor colombiano** (proyecto de seminario).
+- **Qué hace hoy la aplicación:** el código, el SQL y las pruebas.
+- **Qué debería hacer:** el alcance lo fija `docs/prd.md`; también `docs/requisitos.md`, las specs y la spine.
+- Si el código, este archivo y los documentos difieren, **avisa al usuario**. No cambies el código para ajustarlo a un documento sin que te lo pidan, ni presentes un requisito como implementado.
+- `docs/tasks/`, `docs/plans/`, `docs/inventario-repositorio.md`, `docs/specs/README.md` y `docs/specs/reporte.md` son registros con fecha. Un «pendiente» escrito allí puede estar resuelto: compruébalo en el código.
+- `AGENTS.md`, `.agents/`, `docs/contexto/` y `docs/mer/` corresponden al entregable académico del modelo de datos (cinco portales, predicción, *Data Warehouse*, notación Barker). **No describen la aplicación ni la base implementada.** Aplican si la tarea es sobre el MER; las rutas que cita `AGENTS.md` no incluyen las subcarpetas actuales `docs/contexto/` y `docs/mer/`.
 
-Plataforma web que integra anuncios de vehículos y motocicletas de portales colombianos de compraventa (Mercado Libre, TuCarro, VendeTuNave, MotoYa y otros), los unifica bajo una estructura común y facilita su consulta. El problema: la información está dispersa en varios portales, con estructuras distintas y datos faltantes o duplicados, y tener muchos anuncios no equivale a tener información útil para decidir.
+## Contexto
 
-**MVP (primera versión, entrega el 30 de noviembre de 2026, equipo de 5):**
+**AutoMarket** (proyecto de seminario, equipo de cinco, entrega el 30 de noviembre de 2026): aplicación Flutter para consultar y comparar anuncios del mercado automotor colombiano, sobre Supabase. Los usuarios de la aplicación tienen uno de dos roles: `empleado` o `administrador`. El trabajo del equipo está integrado en `dev`.
 
-- Dos perfiles: **empleado** (usuario principal: busca, filtra, ve fichas y compara anuncios; prioridad en celular) y **administrador** (crea y gestiona cuentas de empleados; no gestiona portales, extracciones ni modelos).
-- Obtención automática de anuncios de **un solo portal externo** (propuesto: Mercado Libre Colombia, sujeto a una prueba técnica de acceso, campos y condiciones de uso).
-- Búsqueda y filtros, ficha del anuncio (con precio publicado y datos del publicador), comparación de 2 a 4 anuncios, inicio de sesión.
-- **Fuera del MVP:** modelos de machine learning, estimación de precios, precios de referencia y tendencias, histórico de precios, varios portales a la vez.
-- Perfiles futuros (no del MVP): comprador, vendedor, comerciante y analista.
+El MVP del PRD incluye cosas que **no** están en el código:
 
-## Estado actual del repositorio
+- Obtención automática desde un portal (solo hay SQL de prueba e importación manual desde JSON).
+- Filtros de búsqueda (solo texto, en memoria).
+- En la ficha: nombre del publicador, tipo de vehículo, portal, fecha de obtención, rótulo «Precio publicado» y enlace al original.
+- Diseño para celular y cierre por inactividad.
 
-Actualizado el 2026-11-29.
+Fuera del MVP: *machine learning*, estimación de precios, tendencias, histórico y varios portales a la vez. La IA del prototipo se retiró; no la reintroduzcas.
 
-- Repositorio git. F-01 se trabaja en `feature/p2-auth`, que ya integró `dev` (base de datos y configuración de P1).
-- App Flutter en `Prototipo_Vehiculos_V2/automarket_v2/`. Usa `supabase_flutter` y `flutter_dotenv`; el SQL está en `supabase/`. Anuncios, favoritos y trabajadores aún se guardan localmente con `shared_preferences`.
-- La configuración se lee de `.env` (ignorado por git; plantilla en `.env.example`). Solo va la publishable key. El `.env` se empaqueta con la app.
-- Hay plataformas `web/` y `windows/`; no hay `android/`.
-- Comandos, desde la carpeta de la app: `flutter test`, `flutter analyze --no-pub`, `flutter build web`.
-- El stack está en `docs/architectural_spine.md` (`borrador`): no agregues paquetes ni servicios sin preguntar.
-- Actualiza este archivo cuando se tomen decisiones técnicas o cambie el código.
+**Solo visual, no hay lógica detrás:** «Contactar Vendedor»/«Enviar Mensaje» (muestra éxito sin enviar nada), «Explorar (Scraping)», «Scraping Activo», «tiempo real» y «Tu Carro Ya».
 
-**No incluir en commits:** las carpetas `.vscode/` (raíz y app) ni los cambios que Flutter genera solo en `windows/flutter/generated_plugin_registrant.cc`, `generated_plugin_registrant.h` y `generated_plugins.cmake` (`pub get`, `test` o `analyze` pueden tocarlos, salvo que el cambio sea el objetivo). Nunca `.env`. En `pubspec.lock`, no incluyas cambios accidentales generados por comandos o pruebas, ni modificaciones ajenas a la tarea. Si agregas, eliminas o actualizas dependencias a propósito, revisa el cambio en `pubspec.lock` y versiónalo cuando corresponda; no lo descartes automáticamente si hace parte de ese cambio.
+## Reparto inicial y asignaciones posteriores
 
-## F-01 · Autenticación y sesión (P2)
+**P1 a P5 son referencias al reparto de trabajo del equipo. No son roles de usuario, módulos del sistema ni capas de la arquitectura.** Aparecen en comentarios y documentos. No deduzcas el área de una parte a partir del nombre de una pantalla o de un rol.
 
-**F-01 no está completada:** faltan el cierre de sesión en dos pantallas y la validación final contra Supabase real. El detalle por tarea está en `docs/tasks/F-01-sesion.md`; el plan, en `docs/plans/F-01-sesion.md` (0.1.0, sin actualizar).
+Fuente de las áreas: `reparto-trabajo.pdf` («Reparto de trabajo · Entrega Supabase»). No está versionado en `dev`; los documentos lo citan como `docs/reparto-trabajo.pdf`. Los traspasos de cada parte tampoco están versionados: describen estados intermedios, no el código final.
 
-### Integración con Supabase
+Distingue tres cosas: **qué se asignó** (esta tabla), **quién implementó qué** (según la evidencia citada más abajo) y **qué existe hoy** (el código).
 
-- `SupabaseAuthBackend` (en `services/auth_service.dart`) es el backend por defecto: login con correo y contraseña, lectura de la fila de `usuarios` por el `uuid` de Auth, sesión guardada (renueva la vencida), cierre y errores tipados. `FakeAuthBackend` es solo de pruebas.
-- Solo hay acceso si la fila existe, el `id` coincide, `activo` es verdadero y `rol` es `empleado` o `administrador`.
-- `main.dart` inicializa Supabase (P1) y usa `AppGate` como `home`. En el commit `562b5da` (`feat: AppGate como pantalla inicial`, identificado como CM en `docs/tasks/F-01-sesion.md`), en `main.dart` también se reemplazó el `import` de `screens/login_screen.dart` por el de `screens/app_gate.dart`; falta avisar a P1.
+### Qué se asignó
 
-### Cambios de sesión del SDK
+Las áreas son las del reparto inicial. Los responsables combinan los que ese documento nombra (P1 y P2) con asignaciones que constan después.
 
-- `AuthService` escucha `sesionTerminada` (evento `signedOut` sin sesión actual). Aunque el cierre no pase por él, retira usuario y rol, y `AppGate` cierra rutas y diálogos y muestra el login.
-- Si la sesión termina mientras se valida la cuenta, no concede acceso.
-- No detecta que una cuenta se desactive en la tabla mientras la sesión sigue abierta. No hay límite de tiempo propio para las peticiones.
+| Parte | Área asignada en el reparto inicial | Responsable | Dónde consta el nombre |
+| --- | --- | --- | --- |
+| P1 | Base de datos, configuración y utilidades compartidas | Felipe Cuadros | Reparto, traspaso de P1, plan y tareas de F-03 |
+| P2 | Autenticación y sesión, y README | Juan Diego Dominguez | Reparto, traspaso de P2, plan y tareas de F-01 |
+| P3 | Administración de empleados | Isabella Sandoval | Traspaso de P3; spec, plan y tareas de F-02  |
+| P4 | Anuncios: lista, filtros y ficha | Juan Fernando Devia | Confirmación del usuario del repositorio el 2026-11-30  |
+| P5 | Favoritos, comparación, creación de anuncios y fotografías | Emmanuel Muñoz | Traspaso de P5; comentarios «P5 (Emmanuel)» en el código  |
 
-### Bug de cierre de sesión (pendiente de P3 y P4)
+El traspaso de P4 titula a esa parte «Módulo de Empleado» porque trata del cierre de sesión de esa pantalla. El área asignada es la de la tabla.
 
-- En `employee_screen.dart` (P4) y `admin_screen.dart` (P3), «Cerrar Sesión» solo hace `pushReplacement` a `LoginScreen`: **no cierra la sesión**. Al volver a cargar la app (Atrás y Adelante, o recargar después), `AppGate` restaura la sesión, que sigue válida.
-- **Pendiente:** en ambas, `onLogout` debe llamar a `await AuthService().cerrarSesion()` sin navegar, capturar `ErrorAutenticacion` y quitar el `import` de `login_screen.dart`. El cambio propuesto está en las notas de T-F01-11. No edites esas pantallas sin autorización.
-- `test/auth/cierre_desde_pantallas_test.dart` reproduce el bug y está omitida. Se activa con `--dart-define=CIERRE_INTEGRADO=true`; al integrar la corrección, quitar el `skip`.
+La tabla no prueba quién escribió cada archivo ni qué se llegó a implementar. El traspaso de P2 encargó además a P3 y a P4 una tarea de integración: conectar el cierre de sesión en `admin_screen.dart` y `employee_screen.dart`. Eso no cambia sus áreas; la de P4 sigue siendo anuncios.
 
-### Pruebas (2026-11-28)
+### Quién implementó qué
 
-| Entorno | Qué se probó | Resultado |
+No hay un registro completo de autoría por archivo. Estos son los cruces respecto de la asignación que conviene conocer, con su fuente:
+
+- Según el plan de F-06 (sección 6), el traspaso de P5 y comentarios del código, P5 hizo la migración mínima de anuncios a Supabase en archivos asignados a P4.
+- El cierre de sesión de `employee_screen.dart` está en el commit `3892d16` (rama `parte4`), con autor de Git «Duvias». El traspaso de P4 describe ese cambio, sin nombrar a una persona.
+
+Relacionar un autor de Git con un integrante es una **inferencia** a partir de los datos del commit. La confirmación de quién tenía P4 no prueba quién escribió un cambio concreto. No presentes una autoría inferida como un hecho.
+
+### Qué existe hoy
+
+Lo determina el código, descrito en las demás secciones de este archivo. No todo lo asignado está: faltan los filtros (área de P4) y la ficha está incompleta (P4); la creación de anuncios (P5) se retiró por AD-06 y la aplicación no sube fotos, solo las muestra. Las siglas indican a qué área pertenece cada punto, no quién causó la diferencia.
+
+Además:
+
+- **La arquitectura no se divide por partes:** es la que describe [Arquitectura](#arquitectura). `EmployeeScreen` y `AdminScreen` se llaman así por el rol de usuario al que atienden.
+- Los números F-01 a F-06 identifican specs, no partes.
+
+## Tecnologías
+
+Flutter y Dart (verificado con Flutter 3.50.0 / Dart 3.14.0), Material, `supabase_flutter` 2.18.3, `flutter_dotenv` 6.0.2; en desarrollo, `supabase`, `flutter_lints` y `flutter_test`. `shared_preferences` está declarado, pero `lib/` no lo importa (las pruebas sí lo usan para simular el almacenamiento). La sesión la persiste el SDK.
+
+Plataformas: `web/` y `windows/`. No hay `android/` ni `ios/`, aunque la spine menciona Android.
+
+## Arquitectura
+
+Rutas relativas a `Prototipo_Vehiculos_V2/automarket_v2/`.
+
+**Entrada:** `lib/main.dart` → `SupabaseCliente.inicializar()` (carga `.env`) → `AutoMarketApp` → `home: AppGate`.
+
+**Flujo:** `screens` (estado del módulo) → `pages` (vistas) → `widgets`; los datos pasan por `services` → Supabase. No hay servidor propio, paquete de estado ni rutas con nombre: se usa `setState`, *streams* y *singletons* con `factory`.
+
+**Navegación:**
+
+- `AppGate` cambia su hijo según la sesión, sin abrir rutas. Debe seguir siendo la primera ruta. Al perder la sesión, cierra diálogos y rutas y limpia los *SnackBar*.
+- **No navegues a mano a `LoginScreen`** ni a los módulos. Cerrar sesión es llamar a `AuthService().cerrarSesion()`, capturar `ErrorAutenticacion` y dejar que `AppGate` reaccione. Hacerlo con `pushReplacement` dejaba la sesión viva.
+- `EmployeeScreen` alterna `lista`, `detalle` y `fotos` (`MainFlowView`) y las pestañas Explorar y Favoritos. `VehicleListPage` muestra la comparación en su propio lugar.
+- `AdminScreen` tiene «Gestión Empleados» y «Galería de Widgets» (`GalleryPage`, catálogo de componentes; no es la galería de fotos).
+- Las *pages* avisan con *callbacks* (`onBack`, `onSelectVehicle`, etc.).
+
+### Estructura
+
+| Ruta | Contenido |
+| --- | --- |
+| `lib/core/` | `Entorno`, `SupabaseCliente`, `mensajeDeError()` |
+| `lib/screens/` | `app_gate` (`AppGate`, `GuardiaRol`), `login_screen`, `employee_screen`, `admin_screen` |
+| `lib/pages/` | `login`, `vehicle_list`, `vehicle_detail`, `vehicle_photos`, `vehicle_comparison`, `favorites`, `worker_list`, `gallery` |
+| `lib/services/` | Ver tabla siguiente |
+| `lib/models/` | `VehiculoAnuncio`, `Trabajador`, `Usuario`, `FavoritoAnuncio`, `Favorito` (heredado) |
+| `lib/widgets/` | Componentes `App*`, `VehicleCard`, `WorkerCard`, `VehicleSpecTile`; `widgets.dart` los exporta |
+| `test/` | `auth/`, `vehiculos/`, `favoritos/`, `comparison/`, `fotos/`, `widget_test.dart` |
+| `tool/` | `importar_anuncios.dart` y `anuncios_ejemplo.json` |
+| `../../supabase/` | `schema.sql`, `policies.sql`, `storage.sql`, `seed.sql` |
+
+| Servicio | Responsabilidad | Para pruebas |
 | --- | --- | --- |
-| Repositorio, sin Supabase real | `flutter test` | 128 pasan, 1 omitida (`test/auth`: 123 y 1) |
-| Repositorio | `flutter analyze --no-pub` | 0 errores y advertencias; 29 avisos `info` de APIs obsoletas |
-| Repositorio | Reproducción activada | Falla: el empleado sigue autenticado |
-| Copia temporal con la corrección | Suite con la reproducción activada y compilación web | 129 pasan; compila |
-| Copia con **servidor Supabase falso**, Chromium de Playwright | Bug reproducido sin la corrección; con ella: cierre, Adelante, recarga y segunda pestaña, como empleado | Con la corrección no se recupera el acceso |
-| **Supabase real** (prueba manual reportada por P2) | Login de empleado y bug de cierre | El login funcionó; el cierre falló |
+| `AuthService` | Sesión, rol y cierre | `AuthBackend`, `conBackend` |
+| `VehiculosService` | Leer `anuncios` (`obtenerVehiculos`, `obtenerPorId`) | `VehiculosBackend`, `conBackend` |
+| `FavoritosService` | `obtenerIds()`, `alternar(anuncioId)` sobre `favoritos` | `FavoritosBackend`, `conBackend` |
+| `FotosService` | Leer `anuncio_fotos` y armar URLs | `FotosBackend`, `conBackend` |
+| `TrabajadoresService` | `listar`, `crear`, `editar`, `cambiarEstado` | Sin interfaz inyectable ni pruebas propias |
+| `StorageService` | `urlPublica` (en uso); `subirFoto` y `eliminarFoto` sin uso en pantallas | — |
 
-El asistente no probó contra Supabase real. Sin validar allí: administrador y roles de ambas cuentas, credenciales incorrectas, cuenta desactivada, persistencia, cierre corregido y políticas. No se probó en Edge como verificación aparte.
+## Contratos y comportamientos que no se deben romper
 
-### Riesgos pendientes
+### Sesión
 
-- **Políticas RLS** (leídas en `supabase/policies.sql`, no comprobadas en el proyecto real): cualquier cuenta autenticada lee todas las filas de `usuarios` y puede crear, editar y borrar `anuncios`; las de `anuncios` no miran rol ni `activo`.
-- **Registro libre:** P1 anotó en `docs/tasks/F-03-tasks.md` que quedó abierto. Si sigue así, una cuenta autorregistrada tendría esos permisos, aunque la app le niegue el acceso.
-- **Cuentas desactivadas:** la app las rechaza al iniciar o recuperar la sesión, no con la sesión ya abierta (D-5).
-- **Validación de roles:** `AppGate` y `GuardiaRol` solo controlan la interfaz; no protegen el backend. «Publicar Vehículo» solo está protegido por la interfaz y hoy guarda localmente.
+- Solo hay acceso si la fila de `usuarios` existe, su `id` coincide con el de Auth, `activo` es `true` y `rol` es exactamente `empleado` o `administrador`.
+- `AuthService` ejecuta sus operaciones de a una; un cierre pedido durante un inicio o una restauración impide conceder acceso. No metas `await` entre las comprobaciones de vigencia y `_publicar`.
+- Escucha el cierre que haga el SDK por fuera (`sesionTerminada`) y retira el acceso.
+- Si no se puede verificar la sesión (por ejemplo, sin conexión), no da acceso, pero conserva la sesión para reintentar.
+- Valida la fila **antes** de `Usuario.fromMap`, que asume empleado activo si faltan `rol` o `activo`.
 
-## Estructura actual de `lib/`
+### Anuncios
 
-Rutas relativas a `Prototipo_Vehiculos_V2/automarket_v2/lib/`.
+- `VehiculoAnuncio.fromMap` **no inventa datos**. Los textos ausentes se leen como «No disponible»; `precio`, `kilometraje` y `ano` quedan nulos y se muestran con `precioFormateado`, `kilometrajeFormateado` y `anoTexto`. Para saber si hay valor existen `tieneMarca`, `tieneLinea`, `tieneCiudad`, `tieneColor` y `tieneDescripcion`.
+- `publicador` es el **tipo** (`Particular`/`Concesionario`); el nombre es `publicadorNombre`.
+- **La interfaz solo lee anuncios** (AD-06). «Publicar Vehículo» se retiró a propósito. El SQL todavía permite escribir y el script de `tool/` lo usa. `docs/modelo.md` aún dice que la app crea anuncios: está desactualizado.
 
-- `main.dart`: inicializa Supabase; `home:` es `AppGate`.
-- `core/`: configuración por entorno, cliente de Supabase y traductor de errores (P1).
-- `screens/`: `app_gate` (`AppGate`, `GuardiaRol`), `login_screen`, `employee_screen`, `admin_screen`.
-- `pages/`: vistas (login, lista, ficha, creación, favoritos, galería y trabajadores).
-- `services/`: `auth_service`, `storage_service`, `vehiculos_service`, `trabajadores_service`.
-- `models/`: modelos de datos.
-- `widgets/`: componentes reutilizables; `widgets.dart` los exporta.
+### Favoritos y comparación
 
-Las pruebas de F-01 están en `test/auth/`; las generales, en `test/widget_test.dart`.
+- Los favoritos van solo por `FavoritosService`; no vuelvas a guardarlos localmente. Conserva las firmas `obtenerIds()` y `alternar()`. La interfaz cambia solo si la operación termina bien. La memoria de ids se descarta al consultar con otra cuenta.
+- La comparación admite de 2 a 4. La selección vive en el estado de `VehicleListPage` y se pierde al desmontarla (abrir una ficha o cambiar de pestaña).
 
-## Documentos
+### Cuentas
 
-`docs/` contiene el PRD, los requisitos, la spine y las specs:
+- Los campos de `Trabajador` corresponden a las columnas de `usuarios`; el rol va en minúscula.
+- `TrabajadoresService.crear()` usa un **`SupabaseClient` aislado** con flujo `implicit` y sin refresco automático. No lo reemplaces por el cliente compartido: la sesión de la cuenta nueva sustituiría la del administrador. La fila se inserta después con el cliente compartido.
+- Si falla ese `insert`, queda una cuenta de Auth sin perfil que la aplicación no puede borrar.
 
-- `docs/prd.md`: PRD (problema, usuarios, objetivos O-01…O-06, alcance).
-- `docs/requisitos.md`: requisitos funcionales (RF) y no funcionales (RNF), cada uno ligado a un objetivo, con prioridad.
-- `docs/architectural_spine.md`: spine de arquitectura (invariantes AD-01…AD-09).
-- `docs/specs/`: specs funcionales (F-01…F-06), con su `README.md` de índice y el `reporte.md` de la crítica.
+### Datos y errores
 
-También están `docs/modelo.md` (modelo de datos y políticas), `docs/plans/` y `docs/tasks/`.
+- Solo los servicios (y `core/`) usan Supabase (AD-02). Las pantallas pueden importar `mensajeDeError()`.
+- No muestres excepciones crudas. Usa los errores tipados de cada servicio o `mensajeDeError()`, y `AppLoading` / `AppErrorView`.
+- Comprueba `mounted` después de cada `await` antes de usar el estado o el contexto.
+- Columnas y tablas se escriben a mano en los servicios, modelos y el script: un cambio de esquema exige revisar `supabase/`, esos archivos, las pruebas y `docs/modelo.md`.
 
-El PRD, los requisitos, la spine y las specs están en `borrador`. Se hicieron en el orden PRD, requisitos, arquitectura, specs y crítica; las skills `sdd-*` usadas para ello no están en el repositorio. Reglas: los ids no se renumeran ni se reusan; al cambiar un documento se sube su versión y se anota en *Historial*; requisitos y specs no nombran tecnología; lo que no se sepa va en *Preguntas abiertas*.
+### Código heredado
+
+`models/favorito.dart` y `Usuario.usuariosSimulados` vienen del prototipo; la aplicación no usa esos datos simulados. `Favorito` sigue exportado y usado en `test/widget_test.dart`. No lo confundas con `FavoritoAnuncio` ni lo borres sin que te lo pidan. `VehiculoAnuncio.idVendedor` no existe en la tabla.
+
+## Reglas para Claude Code
+
+**Antes de cambiar**
+
+- Revisa `git status` y la rama. Puede haber archivos sin versionar del usuario: no los toques.
+- Lee el código relacionado, sus llamadores y sus pruebas antes de editar o reemplazar algo.
+- Busca el servicio, modelo o widget existente antes de crear otro.
+
+**Al cambiar**
+
+- Haz solo lo pedido. Sin *refactors* masivos no solicitados.
+- Respeta interfaces, contratos y arquitectura. No elimines funcionalidades existentes.
+- No inventes APIs, tablas, columnas, roles, comandos ni datos.
+- No agregues, quites ni actualices paquetes o servicios sin preguntar. No toques configuración sin necesidad.
+- No modifiques trabajo ajeno sin autorización. Si el usuario trabaja una parte concreta y la tarea toca archivos que el reparto inicial asignó a otra, dilo antes. Esas asignaciones son una referencia histórica: confirma con el usuario quién responde hoy por esos archivos.
+- No cambies SQL o políticas sin explicar las consecuencias (por ejemplo, el efecto sobre la creación de cuentas, la importación y las fotos). Editar un archivo SQL no cambia el proyecto desplegado, y ejecutar SQL allí requiere autorización.
+- No ejecutes contra el Supabase real nada que escriba (script de importación, SQL, alta de cuentas) sin autorización expresa.
+
+**Antes de terminar**
+
+- Ejecuta las pruebas pertinentes y, cuando sea viable, la suite completa y el análisis. Compila para web si el cambio puede afectarlo.
+- No debilites, omitas ni borres pruebas solo para que pasen.
+- Revisa `git diff`, `git diff --check` y `git status`.
+- Explica qué archivos cambiaste. Reporta con exactitud errores, limitaciones y lo que no pudiste ejecutar. No des por probado contra Supabase real lo que solo pasó con un *backend* simulado.
+- Si cambias el comportamiento, la arquitectura o los comandos, actualiza `README.md` y este archivo.
+
+## Git
+
+Lo observado en el historial:
+
+- Remoto en GitHub. `dev` es la rama de integración y tiene la versión final. `main` es la rama por defecto y, al 2026-11-30, está atrás de `dev`.
+- El trabajo se hizo en ramas propias (`feature/...`, `parte4`, `parte5`) y se integró a `dev` con *merge* y, en parte, con *pull requests*. También hay un *pull request* inicial anterior.
+- Mensajes en español, en su mayoría con prefijos tipo *Conventional Commits* (`feat:`, `fix(auth):`, `docs:`). No es uniforme en todo el historial.
+
+Reglas:
+
+- **No hagas commit, push, merge, PR ni crees ramas** si el usuario no lo pide.
+- No trabajes ni hagas commit directamente en `main`. Para cambios nuevos, parte de `dev`, en una rama propia, y propone integrarlos allí. Llevar `dev` a `main` es decisión del equipo.
+- No reescribas historial compartido ni resuelvas conflictos descartando trabajo ajeno sin preguntar.
+- Incluye en el commit solo los archivos de la tarea.
+
+**No incluir en commits:**
+
+- `.env`, secretos ni credenciales.
+- Las carpetas `.vscode/` (raíz y aplicación).
+- Los cambios que Flutter genera solo en `windows/flutter/generated_plugin_registrant.cc`, `generated_plugin_registrant.h` y `generated_plugins.cmake`, salvo que sean el objetivo.
+- Cambios accidentales en `pubspec.lock`. Si cambias dependencias a propósito, revisa ese cambio y versiónalo.
+- Archivos sin versionar que no pertenezcan a la tarea.
+- **Los documentos de reparto, traspaso y sustentación** (`.pdf` o `.docx`), aunque estén en la raíz. Según el traspaso de P2 y su propio aviso, **el de P1 contiene configuración real y contraseñas**, y el repositorio es público. No uses `git add .` ni `git add -A`, y no copies datos de esos archivos a ningún archivo versionado.
+
+## Ejecución y pruebas
+
+Desde `Prototipo_Vehiculos_V2/automarket_v2/`. Debe existir `.env` (el *asset* está declarado); si falta, créalo copiando `.env.example`. Nunca sobrescribas uno existente.
+
+```bash
+flutter pub get
+flutter test --no-pub
+flutter analyze --no-pub
+flutter build web --no-pub
+flutter run -d chrome
+flutter run -d web-server --web-port 5000
+flutter run -d windows
+```
+
+Estado el 2026-11-30 con Flutter 3.50.0:
+
+| Comando | Resultado |
+| --- | --- |
+| `flutter test --no-pub` | 188 pasan, ninguna omitida |
+| `flutter analyze --no-pub` | 34 `info` (APIs obsoletas, incluidos `anonKey` y el *import* de Material, y un `const`), 0 errores y advertencias. Sale con código distinto de cero; `--no-fatal-infos` no trata los `info` como fallo |
+| `flutter build web --no-pub` | Compila |
+| `flutter pub get --enforce-lockfile` | Falla: resolver con esta versión cambiaría `pubspec.lock` |
+| `flutter build windows --no-pub` | No verificado: faltaba el Modo de desarrollador de Windows |
+
+- `--no-pub` evita que el comando resuelva dependencias; requiere un `flutter pub get` previo en el equipo. `flutter pub get` puede modificar `pubspec.lock`: revisa `git status` después.
+- No corrijas los avisos obsoletos como parte de otra tarea.
+- Las pruebas simulan Supabase y no validan el proyecto real ni las políticas.
+- Sin pruebas propias: `TrabajadoresService`, `StorageService`, `FavoritesPage`, el script de importación y las implementaciones de Supabase de anuncios, favoritos y fotos. Si los cambias, agrega pruebas o di cómo verificaste.
+- `test/auth/cierre_desde_pantallas_test.dart` usa las pantallas y el SDK reales con un servidor HTTP simulado. Si una pantalla agrega una consulta al abrirse, revisa sus rutas.
+- Importación (escribe en el proyecto de `.env`): `dart run tool/importar_anuncios.dart <archivo.json> <correo> <contraseña>`. El *upsert* deja nulos los campos ausentes del archivo.
+
+## Seguridad
+
+### Secretos
+
+- La configuración es `.env` con `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. Plantilla: `.env.example`.
+- No imprimas ni copies los valores de `.env`, y no lo modifiques sin que te lo pidan.
+- `.env` se empaqueta en la aplicación: **nunca** pongas allí ni en el código la *secret key* o `service_role`. No escribas credenciales en código, pruebas o documentos.
+
+### Frontend y backend
+
+- `AppGate`, `GuardiaRol`, los botones deshabilitados y las validaciones de formulario **solo controlan la interfaz**. No son seguridad.
+- El control real son las políticas de Supabase y la configuración de Auth.
+
+### Estado según el SQL del repositorio
+
+El proyecto desplegado no se ha auditado.
+
+- RLS activa en las cuatro tablas. La spine la daba por diferida; se activó después.
+- `usuarios`: toda cuenta autenticada lee todas las filas; solo un administrador activo (`es_administrador()`, `security definer`) crea y edita. Sin política de borrado.
+- `favoritos`: cada cuenta lee, crea y borra solo los suyos.
+- `anuncios`: toda cuenta autenticada lee, crea, edita y borra.
+- `anuncio_fotos`: toda cuenta autenticada lee, crea y borra.
+- Bucket `anuncios-fotos`: lectura pública; toda cuenta autenticada sube, reemplaza y borra.
+
+### Limitaciones conocidas
+
+- Las políticas de anuncios, fotos y Storage no miran rol ni `activo`. La creación de cuentas desde la app necesita el registro por correo habilitado, así que una cuenta autorregistrada tendría esos permisos y podría leer los datos de `usuarios`, aunque la interfaz la rechace. Resolverlo exige decidir juntos políticas, registro y alta de cuentas (por ejemplo, en un componente de servidor); no está decidido.
+- La confirmación de correo del proyecto real tiene registros contradictorios en `docs/tasks/F-02-empleados.md` (T-01 la da por desactivada; las notas de verificación, por activada). Confírmalo antes de asumirlo.
+- Una desactivación no afecta una sesión ya abierta.
+- El mínimo de 8 caracteres se valida en la aplicación; la configuración de Auth no está en el repositorio.
+- El administrador puede cambiar su propio rol desde el formulario y, si es el único, perder el acceso al módulo.
+- No hay límite de tiempo propio para las peticiones ni cierre por inactividad.
+- Se guarda `publicador_nombre` aunque la ficha no lo muestra (ver RNF-13). Antes de usar datos reales, revisa la protección de datos personales.
 
 ## Convenciones
 
-- Interfaz y textos en **español (Colombia)**; precios en **COP** y kilometraje en **km**, con la unidad visible.
-- Un atributo sin valor se muestra «No disponible», nunca 0 ni un valor supuesto.
-- Hay que distinguir siempre el **precio publicado** del anuncio (no hay estimaciones en el MVP).
-- No hay registro libre: las cuentas las crea el administrador.
-- Cada anuncio conserva su portal de origen, su identificador en el portal y la fecha de obtención; un anuncio obtenido de nuevo se actualiza, no se repite.
-- Mantén separadas las capas (obtención de anuncios, datos, servicios de la app, pantallas) y probables por separado.
+- Interfaz y mensajes en **español (Colombia)**; precios en **COP** y kilometraje en **km**, con la unidad visible.
+- Un atributo sin valor se guarda como nulo y se muestra «No disponible», nunca 0 ni un valor supuesto.
+- Distingue el **precio publicado**; no hay estimaciones.
+- No hay registro libre desde la interfaz: las cuentas las crea el administrador.
+- Cada anuncio conserva portal, identificador y fecha de obtención; al obtenerlo de nuevo se actualiza, no se repite.
+- Mantén separadas y probables por separado la obtención de anuncios, los datos, los servicios y las pantallas.
 
-## Advertencias
+## Documentos
 
-- Los perfiles y funciones son una propuesta; no hay pruebas con usuarios. No los presentes como hallazgos.
-- Antes de implementar la obtención de anuncios, confirma el portal, el método de acceso y sus términos de uso, y qué datos del publicador se pueden mostrar y guardar (protección de datos personales).
-- Quedan abiertas, entre otras: cómo crea el administrador las cuentas sin exponer la secret key, el alcance de la seguridad por filas (la spine la dejaba fuera; P1 la activó, ver `docs/modelo.md`), si hay fotos de perfil y si el MVP incluye motos. Pregúntalas, no las inventes.
-- Los datos bibliográficos del docx (Putrama y Martinek 2024, Sun y Shen 2022, Fayyaz et al. 2025, Cui et al. 2022, Domínguez et al. 2024) deben verificarse en las fuentes originales antes de una entrega académica; no completes DOI, revista ni páginas.
+- Los identificadores (O-, RF-, RNF-, AD-, F-, CA-, T-) no se renumeran ni se reusan.
+- Al cambiar un documento versionado de `docs/`, sube su versión y anótalo en *Historial*.
+- Requisitos y specs no nombran tecnología; lo desconocido va en *Preguntas abiertas*.
+- Los perfiles y funciones son una propuesta sin pruebas con usuarios: no los presentes como hallazgos.
+- Antes de implementar la obtención desde un portal, confirma portal, método de acceso, términos de uso y qué datos del publicador se pueden guardar y mostrar. Mercado Libre Colombia es solo una propuesta del PRD; los datos del *seed* son de prueba.
+- Los datos bibliográficos de la propuesta original (un `.docx` que no está en el repositorio: Putrama y Martinek 2024, Sun y Shen 2022, Fayyaz et al. 2025, Cui et al. 2022, Domínguez et al. 2024) deben verificarse en las fuentes originales antes de una entrega académica; no completes DOI, revista ni páginas.
+- Siguen abiertas, entre otras: la obtención automática y su portal, cómo crear cuentas sin dejar el registro abierto, el endurecimiento de las políticas y el tratamiento de anuncios retirados. Pregúntalas, no las inventes.
