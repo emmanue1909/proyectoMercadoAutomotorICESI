@@ -3,8 +3,8 @@ documento: tareas
 id: F-06
 titulo: Favoritos, comparación, crear anuncio y fotos
 proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
-version: 0.2.1
-fecha: 2026-11-29
+version: 0.2.3
+fecha: 2026-11-30
 estado: en progreso
 autores: [P5]
 basado_en: [plan F-06 0.1.0, requisitos 0.3.0, F-06 0.1.1]
@@ -43,16 +43,16 @@ Las pruebas se corrieron con un `.env` temporal copiado de `.env.example`. Un `[
 | T-F06-05 | Backend falso y pruebas del servicio | Favoritos | 01, 04 | RF-27, RF-28 | hecha |
 | T-F06-06 | `FavoritesPage` conectada al servicio | Favoritos | 04 | RF-27, RF-28 | hecha |
 | T-F06-07 | Verificación local | Favoritos | 05, 06 | RF-27, RF-28 | hecha |
-| T-F06-08 | Integración con P4 | Favoritos | 04, P4 | RF-27, RF-28 | pendiente (bloqueada) |
-| T-F06-09 | Validación con Supabase real | Favoritos | 03, P1 | RF-27, RF-28 | pendiente (bloqueada) |
+| T-F06-08 | Integración con P4 | Favoritos | 04, P4 | RF-27, RF-28 | hecha (por P5) |
+| T-F06-09 | Validación con Supabase real | Favoritos | 03, P1 | RF-27, RF-28 | hecha (verificación manual) |
 | T-F06-10 | Criterios de aceptación de favoritos en la spec F-06 | Favoritos | — | RF-27, RF-28 | hecha |
 | T-F06-11 | Validación de 2 a 4 anuncios recibidos | Comparación | F-04 | RF-12 | hecha |
 | T-F06-12 | Vista comparativa | Comparación | 11 | RF-13 (RF-10, RF-18) | hecha |
 | T-F06-13 | Quitar un anuncio de la comparación | Comparación | 12 | RF-14 | hecha |
 | T-F06-14 | Pruebas de comparación | Comparación | 11, 12, 13 | RF-12, RF-13, RF-14 | hecha |
-| T-F06-15 | Formulario de crear anuncio conectado a `anuncios` | Crear anuncio y fotos | D-2 | Sin RF | pendiente |
-| T-F06-16 | Subir y mostrar fotos del anuncio | Crear anuncio y fotos | 15, D-3 | Sin RF | pendiente |
-| T-F06-17 | Pruebas de crear anuncio y fotos | Crear anuncio y fotos | 15, 16 | Sin RF | pendiente |
+| T-F06-15 | Formulario de crear anuncio conectado a `anuncios` | Crear anuncio y fotos | D-2 | Sin RF | Retirada por AD-06 |
+| T-F06-16 | Galería de fotos de solo lectura (archivo nuevo) | Crear anuncio y fotos | D-3 | Sin RF | pendiente |
+| T-F06-17 | Pruebas de la galería de fotos | Crear anuncio y fotos | 16 | Sin RF | pendiente |
 
 Orden de Favoritos: 01 → 02 → 03 y 04 → 05 y 06 → 07; después 08 y 09, que dependen de otras personas, y 10, que depende del equipo.
 
@@ -147,22 +147,23 @@ Orden de Favoritos: 01 → 02 → 03 y 04 → 05 y 06 → 07; después 08 y 09, 
 - **Descripción:** que P4 llame a `obtenerIds()` y `alternar(anuncioId)` desde sus pantallas cuando migre `VehiculosService` a Supabase, y que `FavoritesPage` cambie su fuente de datos (`TODO(P4)`).
 - **Dependencias:** T-F06-04, P4.
 - **Requisitos:** RF-27, RF-28.
-- **Estado:** pendiente (bloqueada).
+- **Estado:** hecha el 2026-11-30 por P5, que asumió el trabajo de P4 (plan, 6.5).
 - **Criterios de aceptación:**
-  - [ ] Los corazones de la lista y del detalle usan `FavoritosService`.
-  - [ ] `FavoritesPage` obtiene los anuncios de la misma fuente que la lista.
-  - [ ] Se retira el `TODO(P4)`.
+  - [x] Los corazones de la lista y del detalle usan `FavoritosService`.
+  - [x] `FavoritesPage` obtiene los anuncios de la misma fuente que la lista.
+  - [x] Se retira el `TODO(P4)`.
 
 ### T-F06-09 · Validación con Supabase real
 
 - **Dependencias:** T-F06-03, P1.
 - **Requisitos:** RF-27, RF-28.
-- **Estado:** pendiente (bloqueada).
+- **Estado:** hecha el 2026-11-30: P5 probó favoritos y comparación a mano contra el Supabase real con su `.env` (lista de 32 anuncios, «No disponible» y comparación).
 - **Criterios de aceptación:**
-  - [ ] Marcar y desmarcar guarda y borra la fila de la cuenta.
+  - [x] Marcar y desmarcar guarda y borra la fila de la cuenta.
   - [ ] Una cuenta no ve ni borra favoritos de otra.
   - [ ] Marcar dos veces el mismo anuncio no da error.
   - [ ] Una cuenta sin fila en `usuarios` recibe un mensaje claro.
+- **Notas:** solo el primer criterio consta como probado a mano. Los otros tres (aislamiento entre cuentas, marcar dos veces y cuenta sin fila) no tienen registro de prueba contra el servidor real; quedan sin marcar.
 
 ### T-F06-10 · Criterios de aceptación de favoritos en la spec F-06
 
@@ -228,14 +229,16 @@ Spec: [F-06](../specs/F-06-comparar-anuncios.md). Diseño: sección 4 del plan. 
 
 ## C. Crear anuncio y fotos
 
-Sin requisitos (D-2, D-3). Todas pendientes, sin detalle por ahora.
+Sin requisitos (D-2, D-3). **Crear anuncio se retiró del alcance de P5 por AD-06** (decisión del equipo, 2026-11-30): la app solo lee anuncios. Las fotos quedan redefinidas como galería de solo lectura en un archivo nuevo; `gallery_page.dart` no se toca (lo usa `admin_screen.dart`).
 
-- **T-F06-15 · Formulario de crear anuncio conectado a `anuncios`.** Pendiente.
-- **T-F06-16 · Subir y mostrar fotos del anuncio.** Pendiente.
-- **T-F06-17 · Pruebas de crear anuncio y fotos.** Pendiente.
+- **T-F06-15 · Formulario de crear anuncio conectado a `anuncios`.** Retirada por AD-06. `vehicle_create_page.dart` se borró.
+- **T-F06-16 · Galería de fotos de solo lectura (archivo nuevo).** Pendiente, sin detalle por ahora; no se implementó.
+- **T-F06-17 · Pruebas de la galería de fotos.** Pendiente.
 
 ## Historial
 
+- 0.2.3 · 2026-11-30 · T-F06-09 hecha por verificación manual contra el Supabase real; solo el primer criterio queda marcado.
+- 0.2.2 · 2026-11-30 · T-F06-08 hecha por P5. T-F06-15 retirada por AD-06; T-F06-16 y T-F06-17 redefinidas como galería de solo lectura (pendientes).
 - 0.2.1 · 2026-11-29 · T-F06-13 y T-F06-14 se corrigen: quitar con 2 anuncios cierra la comparación según la spec (D-5 resuelta).
 - 0.2.0 · 2026-11-29 · Comparación hecha (T-F06-11 a T-F06-14), con las diferencias con la spec anotadas.
 - 0.1.2 · 2026-11-29 · T-F06-10 hecha: la spec F-06 0.2.0 tiene los criterios de favoritos.

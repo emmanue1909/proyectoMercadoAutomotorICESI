@@ -3,8 +3,8 @@ documento: plan
 id: F-06
 titulo: Favoritos, comparación, crear anuncio y fotos
 proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
-version: 0.2.1
-fecha: 2026-11-29
+version: 0.4.0
+fecha: 2026-11-30
 estado: borrador
 autores: [P5]
 basado_en: [requisitos 0.3.0, architectural_spine 0.1.1, modelo 0.1.0, F-06 0.1.1, F-05 0.1.2]
@@ -176,10 +176,55 @@ La página guarda una copia de la lista para poder quitar; si el padre le pasa u
 
 ## 5. Crear anuncio y fotos
 
-**Pendiente.** Sin requisitos (D-2, D-3). Archivos previstos: `vehicle_create_page.dart` y `StorageService` (P1).
+**Crear anuncio: retirado del alcance de P5 por AD-06** (decisión del equipo, 2026-11-30): la app solo lee anuncios. Se borró `vehicle_create_page.dart` y el flujo «Publicar Vehículo» (ver 6.5). D-2 queda resuelta en ese sentido.
+
+**Fotos: redefinida.** Ya no es «subir fotos» sino una **galería de solo lectura** de las fotos del anuncio, en un **archivo nuevo**. **Pendiente: no se implementó.** `gallery_page.dart` no se toca: la segunda pestaña de `admin_screen.dart` (P3) lo usa como catálogo de componentes.
+
+## 6. Trabajo asumido de P4
+
+**Quién y cuándo.** P5 (Emmanuel), el 2026-11-30, día de la entrega. P4 confirmó que no alcanzó a migrar su módulo a Supabase (ningún commit suyo toca estos archivos desde el 2026-11-08 en ninguna rama remota). La pantalla de comparación necesita una lista con datos reales y con selección, así que P5 hizo la migración **mínima** en archivos de P4. Cada archivo lleva un comentario «Migrado por P5». Esto no cambia la responsabilidad de P4 sobre sus specs y tareas (F-04, F-05), que no se tocaron.
+
+### 6.1 Qué se migró
+
+| Archivo | Cambio |
+| --- | --- |
+| `services/vehiculos_service.dart` | `obtenerVehiculos()` y `obtenerPorId(id)` consultan la tabla `anuncios` (más recientes primero). Mismo patrón que `FavoritosService`: interfaz `VehiculosBackend`, `SupabaseVehiculosBackend`, `ErrorVehiculos` con el mensaje de `mensajeDeError()`, y `VehiculosService.conBackend` para pruebas. |
+| `models/vehiculo.dart` | Un dato ausente ya no se rellena (AD-05, RF-10): los atributos de texto se guardan nulos y su getter con el mismo nombre devuelve «No disponible»; `precio`, `kilometraje` y `ano` son nulos y tienen `precioFormateado`, `kilometrajeFormateado` y `anoTexto`. Campos nuevos: `portalOrigen`, `idPortal`, `fechaObtencion`, `urlOriginal`, `tipoVehiculo`, `publicadorNombre`. `fromMap`/`toMap` usan los nombres de columna. |
+| `pages/vehicle_list_page.dart`, `widgets/cards/vehicle_card.dart` | Selección para comparar: casilla en cada tarjeta (además del corazón), contador, botón «Comparar» con 2 o más, aviso «Puedes comparar hasta 4 anuncios» al marcar el quinto (CA-4). |
+| `pages/vehicle_detail_page.dart` | Solo lo mínimo: año con `anoTexto`; color y descripción sin textos supuestos («Gris» y una descripción genérica). |
+
+**Se conservó la API del modelo** para no tocar `employee_screen.dart`: `marca`, `linea`, `ciudad`, `publicador`, `transmision`, `combustible`, `color` y `descripcion` siguen siendo `String`; la diferencia es que un valor ausente da «No disponible» en lugar de uno inventado. Con `tieneMarca`, `tieneLinea`, `tieneCiudad`, `tieneColor` y `tieneDescripcion` se distingue un valor real de «No disponible».
+
+### 6.2 Comparación desde la lista
+
+La selección vive en el estado de `VehicleListPage` (guarda los anuncios, no solo los ids, para que una búsqueda no los saque). «Comparar» muestra `VehicleComparisonPage` **en el mismo lugar de la lista**, como ya hace la ficha con `onBack`, y no con una ruta nueva: se mantienen la barra inferior y la selección. `onRemove` desmarca el anuncio; `onBack` vuelve a la lista (CA-7, CA-8). Cierra D-8 en lo que toca a CA-1 y CA-4 (lista).
+
+### 6.3 Qué queda pendiente
+
+- **Filtros** (`obtenerVehiculos(filtros)`): no implementados; la búsqueda de `employee_screen.dart` sigue filtrando en memoria.
+- **Galería de fotos de solo lectura** (archivo nuevo): pendiente (ver sección 5).
+- Quedan resueltos con los cambios de 6.5: el manejo de errores de `employee_screen.dart`, los favoritos locales, el `TODO(P4)` de `FavoritesPage` y «Publicar Vehículo».
+
+### 6.4 Pruebas y verificación
+
+`test/vehiculos/vehiculos_service_test.dart` (modelo y servicio con un backend falso) y `test/vehiculos/vehicle_list_seleccion_test.dart` (CA-1, CA-2, CA-4, CA-7, CA-8). En `test/auth/cierre_desde_pantallas_test.dart` se agregó la ruta `/rest/v1/anuncios` al servidor simulado, porque `EmployeeScreen` ahora consulta anuncios al abrirse.
+
+**No se verificó contra el Supabase real.** Pendiente con el `.env` real: que `obtenerVehiculos()` traiga anuncios (la tabla debe tener filas y la política `anuncios_leer` debe dejar leer a un empleado), que los nombres de columna del `select` coincidan con el proyecto desplegado, y que los favoritos y la comparación funcionen con `uuid` reales.
+
+### 6.5 Tres cambios más en archivos de P4 (2026-11-30)
+
+P5 los hizo el mismo día, sin tocar `_cerrarSesion` (de P4, ya probado) ni las specs y tareas de F-04 y F-05.
+
+1. **Error y «Reintentar» en `employee_screen.dart`.** `_cargarDatos()` atrapa los fallos de `VehiculosService` y `FavoritosService` y muestra `AppErrorView` con un botón «Reintentar» que la vuelve a llamar; mientras carga, `AppLoading`. Se comprueba `mounted` después de cada `await` (mismo patrón que `admin_screen.dart`). *Por qué:* antes, si la consulta fallaba, la pantalla se quedaba cargando para siempre. El texto sale de `ErrorVehiculos.mensaje` / `ErrorFavoritos.mensaje` (ya traducidos con `mensajeDeError()` al crearse) y, para cualquier otro error, de `mensajeDeError()`.
+2. **Favoritos unificados con `FavoritosService`.** La pantalla lee con `obtenerIds()` y alterna con `alternar(anuncioId)`; el corazón de la lista, el de la ficha y `FavoritesPage` comparten el estado. Si `alternar` falla se muestra un `SnackBar` y el corazón no cambia (el estado solo se actualiza tras un `alternar` exitoso). Se retiraron de `VehiculosService` `obtenerFavoritosIds`, `guardarFavoritosIds` y `obtenerRelacionesFavoritos`, junto con su uso de `shared_preferences`. En `FavoritesPage` se retiraron `favoritos` y `onRemoveFavorite` y el `TODO(P4)`; se agregó `onCambio` (opcional) para que la pantalla actualice el contador de la barra lateral cuando se quita un favorito desde esa página. *Por qué:* antes la lista guardaba en `shared_preferences` con ids que no son `uuid`, y `FavoritesPage` leía de otra fuente. `models/favorito.dart` **no se retiró**: sigue referenciado en `models/models.dart` (export) y en `test/widget_test.dart` (prueba 0).
+3. **«Publicar Vehículo» retirado (AD-06).** Se quitó el botón y el botón «Crear Nuevo Anuncio» de la lista vacía en `vehicle_list_page.dart` (y su parámetro `onNavigateToCreate`), el flujo `crear` de `employee_screen.dart`, `agregarVehiculo` / `eliminarVehiculo` y los anuncios locales de `VehiculosService`, y `vehicle_create_page.dart`. *Por qué:* la app solo lee anuncios (AD-06), confirmado por el equipo.
+
+**Pruebas ajustadas:** en `test/widget_test.dart`, la prueba 2 ahora comprueba que **no** hay botón «Publicar Vehículo», y se eliminó la prueba 4 (`VehicleCreatePage`) y los imports que quedaron sin uso; en `test/vehiculos/` se quitó `onNavigateToCreate` y la prueba del anuncio local.
 
 ## Historial
 
+- 0.4.0 · 2026-11-30 · Sección 6.5: error y reintento, favoritos unificados y «Publicar Vehículo» retirado en archivos de P4. «Crear anuncio» sale del alcance de P5 por AD-06; fotos redefinidas como galería de solo lectura (pendiente).
+- 0.3.0 · 2026-11-30 · Nueva sección 6, «Trabajo asumido de P4»: P5 migró `VehiculosService`, `VehiculoAnuncio` y la selección de la lista; pendientes anotados.
 - 0.2.1 · 2026-11-29 · D-5 resuelta: el código se corrigió para seguir la spec (quitar con 2 anuncios cierra la comparación). Secciones 4.1, 4.4, 4.5 y 4.6 actualizadas. D-6, D-7 y D-8 siguen abiertas.
 - 0.2.0 · 2026-11-29 · Se completa la sección de Comparación con el diseño de `VehicleComparisonPage` y sus diferencias con la spec (D-5 a D-8).
 - 0.1.1 · 2026-11-29 · Favoritos queda ligado a RF-27 y RF-28; D-1 cerrada en requisitos.
