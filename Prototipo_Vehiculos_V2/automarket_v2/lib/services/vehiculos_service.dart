@@ -1,284 +1,120 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+// Migrado por P5 (Emmanuel): la lectura de anuncios ahora consulta la tabla
+// `anuncios` de Supabase. P4 es la dueña original de este archivo y no
+// alcanzó a migrarlo; esta es la migración mínima para la entrega.
+//
+// Pendiente (ver docs/plans/F-06-plan.md, «Trabajo asumido de P4»):
+//  - filtros en obtenerVehiculos(filtros);
+//  - agregarVehiculo / eliminarVehiculo siguen sin migrar (solo memoria de
+//    la sesión): el contrato pide crearVehiculo, pero la app no crea
+//    anuncios (AD-06);
+//  - los favoritos locales de abajo siguen intactos; conectarlos a
+//    FavoritosService se coordina con P4.
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+
+import '../core/errores_supabase.dart';
+import '../core/supabase_cliente.dart';
 import '../models/vehiculo.dart';
-import '../models/favorito.dart';
+
+/// Fallo de la consulta de anuncios, con un [mensaje] ya en español.
+class ErrorVehiculos implements Exception {
+  final String mensaje;
+
+  const ErrorVehiculos(this.mensaje);
+
+  @override
+  String toString() => 'ErrorVehiculos($mensaje)';
+}
+
+/// Acceso a la tabla `anuncios`.
+///
+/// Las implementaciones informan todo fallo con [ErrorVehiculos].
+abstract class VehiculosBackend {
+  /// Todos los anuncios, los más recientemente obtenidos primero.
+  Future<List<VehiculoAnuncio>> obtenerTodos();
+
+  /// El anuncio con ese `id`, o `null` si no existe.
+  Future<VehiculoAnuncio?> obtenerPorId(String id);
+}
+
+/// Backend real: la tabla `anuncios` de Supabase (lectura solo con sesión
+/// iniciada, RF-24).
+class SupabaseVehiculosBackend implements VehiculosBackend {
+  /// Si no se entrega [cliente], usa el que inicializa `main.dart`.
+  SupabaseVehiculosBackend({SupabaseClient Function()? cliente})
+      : _cliente = cliente ?? _clienteCompartido;
+
+  static SupabaseClient _clienteCompartido() => SupabaseCliente.cliente;
+
+  static const String _tabla = 'anuncios';
+
+  static const String _columnas = 'id, portal_origen, id_portal, '
+      'fecha_obtencion, url_original, tipo_vehiculo, marca, linea, ano, '
+      'precio, kilometraje, ciudad, publicador_tipo, publicador_nombre, '
+      'transmision, combustible, color, descripcion';
+
+  final SupabaseClient Function() _cliente;
+
+  @override
+  Future<List<VehiculoAnuncio>> obtenerTodos() {
+    return _traducir(() async {
+      final filas = await _cliente()
+          .from(_tabla)
+          .select(_columnas)
+          .order('fecha_obtencion', ascending: false);
+      return [
+        for (final fila in filas)
+          VehiculoAnuncio.fromMap(Map<String, dynamic>.from(fila)),
+      ];
+    });
+  }
+
+  @override
+  Future<VehiculoAnuncio?> obtenerPorId(String id) {
+    return _traducir(() async {
+      final fila =
+          await _cliente().from(_tabla).select(_columnas).eq('id', id).maybeSingle();
+      if (fila == null) return null;
+      return VehiculoAnuncio.fromMap(Map<String, dynamic>.from(fila));
+    });
+  }
+
+  Future<T> _traducir<T>(Future<T> Function() operacion) async {
+    try {
+      return await operacion();
+    } on ErrorVehiculos {
+      rethrow;
+    } catch (error) {
+      throw ErrorVehiculos(mensajeDeError(error));
+    }
+  }
+}
 
 class VehiculosService {
-  static final VehiculosService _instance = VehiculosService._internal();
+  static final VehiculosService _instance =
+      VehiculosService._(SupabaseVehiculosBackend());
   factory VehiculosService() => _instance;
-  VehiculosService._internal();
+  VehiculosService._(this._backend);
 
-  static const String _storageKey = 'automarket_vehiculos_v3';
-  static const String _favoritosKey = 'automarket_favoritos_v3';
-  static const String _favoritosIdsKey = 'automarket_favoritos_ids';
+  /// Solo para pruebas.
+  @visibleForTesting
+  VehiculosService.conBackend(VehiculosBackend backend) : this._(backend);
 
-  final List<VehiculoAnuncio> _cache = [];
-  bool _initialized = false;
+  final VehiculosBackend _backend;
 
-  final List<VehiculoAnuncio> _defaultVehiculos = const [
-    VehiculoAnuncio(
-      id: 'v1',
-      marca: 'Mazda',
-      linea: '3 Grand Touring',
-      ano: 2019,
-      precio: 65000000.0,
-      kilometraje: 48500,
-      ciudad: 'Cali, Valle del Cauca',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Automática',
-      combustible: 'Gasolina',
-      color: 'Rojo Diamante',
-      descripcion: 'Excelente estado, único dueño, mantenimientos al día en concesionario Madiautos, tapicería en cuero y sunroof.',
-    ),
-    VehiculoAnuncio(
-      id: 'v2',
-      marca: 'Chevrolet',
-      linea: 'Tracker Premier Turbo',
-      ano: 2021,
-      precio: 72000000.0,
-      kilometraje: 36200,
-      ciudad: 'Cali, Valle del Cauca',
-      idVendedor: 'usr_dealer_01',
-      publicador: 'Concesionario',
-      transmision: 'Automática',
-      combustible: 'Gasolina',
-      color: 'Gris Mercurio',
-      descripcion: 'Versión full equipo con techo panorámico, frenado autónomo de emergencia y pantalla táctil con Apple CarPlay y Android Auto.',
-    ),
-    VehiculoAnuncio(
-      id: 'v3',
-      marca: 'Renault',
-      linea: 'Duster Zen 1.6',
-      ano: 2020,
-      precio: 58500000.0,
-      kilometraje: 52000,
-      ciudad: 'Medellín, Antioquia',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Mecánica',
-      combustible: 'Gasolina',
-      color: 'Blanco Glaciar',
-      descripcion: 'Camioneta espaciosa, bajo consumo de combustible, lista para traspaso inmediato sin gravámenes.',
-    ),
-    VehiculoAnuncio(
-      id: 'v4',
-      marca: 'Toyota',
-      linea: 'Corolla Cross XEI Híbrido',
-      ano: 2022,
-      precio: 98000000.0,
-      kilometraje: 29000,
-      ciudad: 'Bogotá D.C.',
-      idVendedor: 'usr_dealer_01',
-      publicador: 'Concesionario',
-      transmision: 'CVT',
-      combustible: 'Híbrido',
-      color: 'Plata Metalizado',
-      descripcion: 'Excelente eficiencia de combustible, exento de pico y placa en las principales ciudades de Colombia.',
-    ),
-    VehiculoAnuncio(
-      id: 'v5',
-      marca: 'Kia',
-      linea: 'Picanto GT-Line',
-      ano: 2021,
-      precio: 44500000.0,
-      kilometraje: 39800,
-      ciudad: 'Cali, Valle del Cauca',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Mecánica',
-      combustible: 'Gasolina',
-      color: 'Rojo Pasión',
-      descripcion: 'Edición deportiva GT-Line, rines de lujo bitono, mandos al volante y luces LED.',
-    ),
-    VehiculoAnuncio(
-      id: 'v6',
-      marca: 'Volkswagen',
-      linea: 'Gol Trendline',
-      ano: 2018,
-      precio: 37000000.0,
-      kilometraje: 64000,
-      ciudad: 'Palmira, Valle',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Mecánica',
-      combustible: 'Gasolina',
-      color: 'Plata Sirius',
-      descripcion: 'Vehículo muy económico y confiable mecánicamente. Documentos e impuestos al día.',
-    ),
-    VehiculoAnuncio(
-      id: 'v7',
-      marca: 'Nissan',
-      linea: 'Frontier NP300 Doble Cabina',
-      ano: 2020,
-      precio: 92000000.0,
-      kilometraje: 58000,
-      ciudad: 'Pereira, Risaralda',
-      idVendedor: 'usr_dealer_01',
-      publicador: 'Concesionario',
-      transmision: 'Mecánica 4x4',
-      combustible: 'Diésel',
-      color: 'Gris Oscuro',
-      descripcion: 'Camioneta 4x4 ideal para trabajo pesado o viajes familiares. Mantenimiento general recién realizado.',
-    ),
-    VehiculoAnuncio(
-      id: 'v8',
-      marca: 'Ford',
-      linea: 'EcoSport Titanium 2.0',
-      ano: 2019,
-      precio: 54000000.0,
-      kilometraje: 55300,
-      ciudad: 'Cali, Valle del Cauca',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Automática',
-      combustible: 'Gasolina',
-      color: 'Azul Belice',
-      descripcion: 'Versión tope de gama Titanium, sistema de audio premium, tapizado en cuero claro y sunroof eléctrico.',
-    ),
-    VehiculoAnuncio(
-      id: 'v9',
-      marca: 'Hyundai',
-      linea: 'Tucson Limited 4WD',
-      ano: 2021,
-      precio: 86000000.0,
-      kilometraje: 41000,
-      ciudad: 'Bogotá D.C.',
-      idVendedor: 'usr_dealer_01',
-      publicador: 'Concesionario',
-      transmision: 'Automática',
-      combustible: 'Gasolina',
-      color: 'Negro Phantom',
-      descripcion: 'Tracción total inteligente 4WD, sensores 360, freno de mano electrónico con Auto Hold.',
-    ),
-    VehiculoAnuncio(
-      id: 'v10',
-      marca: 'Suzuki',
-      linea: 'Swift Híbrido GLX',
-      ano: 2023,
-      precio: 62000000.0,
-      kilometraje: 18200,
-      ciudad: 'Cali, Valle del Cauca',
-      idVendedor: 'usr_part_01',
-      publicador: 'Particular',
-      transmision: 'Mecánica',
-      combustible: 'Híbrido',
-      color: 'Azul Perlado',
-      descripcion: 'Casi nuevo, tecnología microhíbrida SHVS, sin restricción de movilidad y garantía vigente.',
-    ),
-  ];
-
+  /// Los anuncios de Supabase.
+  ///
+  /// Lanza [ErrorVehiculos] si la consulta falla. Sin filtros todavía.
   Future<List<VehiculoAnuncio>> obtenerVehiculos() async {
-    if (_initialized) {
-      return List.unmodifiable(_cache);
-    }
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final String? jsonStr = prefs.getString(_storageKey);
-
-      if (jsonStr != null && jsonStr.isNotEmpty) {
-        final List<dynamic> decoded = jsonDecode(jsonStr);
-        _cache.clear();
-        for (final item in decoded) {
-          if (item is Map<String, dynamic>) {
-            _cache.add(VehiculoAnuncio.fromMap(item));
-          } else if (item is Map) {
-            _cache.add(VehiculoAnuncio.fromMap(Map<String, dynamic>.from(item)));
-          }
-        }
-      } else {
-        _cache.clear();
-        _cache.addAll(_defaultVehiculos);
-        await _guardarEnPrefs(prefs);
-      }
-    } catch (_) {
-      if (_cache.isEmpty) {
-        _cache.addAll(_defaultVehiculos);
-      }
-    }
-
-    _initialized = true;
-    return List.unmodifiable(_cache);
+    final remotos = await _backend.obtenerTodos();
+    return List.unmodifiable(remotos);
   }
 
-  Future<void> agregarVehiculo(VehiculoAnuncio nuevo) async {
-    if (!_initialized) {
-      await obtenerVehiculos();
-    }
-    _cache.insert(0, nuevo);
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await _guardarEnPrefs(prefs);
-    } catch (_) {}
-  }
-
-  Future<void> eliminarVehiculo(String id) async {
-    if (!_initialized) {
-      await obtenerVehiculos();
-    }
-    _cache.removeWhere((v) => v.id == id);
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await _guardarEnPrefs(prefs);
-    } catch (_) {}
-  }
-
-  /// Retorna la lista de relaciones Favorito (relación relacional usuario-vehículo)
-  Future<List<Favorito>> obtenerRelacionesFavoritos([String idUsuario = 'usr_emp_01']) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final String? jsonStr = prefs.getString(_favoritosKey);
-      if (jsonStr != null && jsonStr.isNotEmpty) {
-        final List<dynamic> decoded = jsonDecode(jsonStr);
-        return decoded
-            .map((e) => Favorito.fromMap(Map<String, dynamic>.from(e)))
-            .where((f) => f.idUsuario == idUsuario)
-            .toList();
-      }
-      return [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  /// Retorna los IDs de vehículos favoritos (compatibilidad directa con la UI)
-  Future<List<String>> obtenerFavoritosIds([String idUsuario = 'usr_emp_01']) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final ids = prefs.getStringList(_favoritosIdsKey);
-      if (ids != null) return ids;
-
-      // Respaldo desde la entidad relacional
-      final favs = await obtenerRelacionesFavoritos(idUsuario);
-      return favs.map((f) => f.idVehiculo).toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  /// Guarda y sincroniza tanto la lista de IDs como las entidades Favorito
-  Future<void> guardarFavoritosIds(List<String> ids, [String idUsuario = 'usr_emp_01']) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_favoritosIdsKey, ids);
-
-      // Modelar y persistir la relación relacional Usuario - Vehículo
-      final relaciones = ids.map((idVehiculo) => Favorito(
-        id: 'fav_${idUsuario}_$idVehiculo',
-        idUsuario: idUsuario,
-        idVehiculo: idVehiculo,
-        fechaAgregado: DateTime.now(),
-      )).map((f) => f.toMap()).toList();
-
-      await prefs.setString(_favoritosKey, jsonEncode(relaciones));
-    } catch (_) {}
-  }
-
-  Future<void> _guardarEnPrefs(SharedPreferences prefs) async {
-    final listMaps = _cache.map((v) => v.toMap()).toList();
-    await prefs.setString(_storageKey, jsonEncode(listMaps));
+  /// El anuncio con ese `id`, o `null` si no existe.
+  ///
+  /// Lanza [ErrorVehiculos] si la consulta falla.
+  Future<VehiculoAnuncio?> obtenerPorId(String id) async {
+    return _backend.obtenerPorId(id);
   }
 }

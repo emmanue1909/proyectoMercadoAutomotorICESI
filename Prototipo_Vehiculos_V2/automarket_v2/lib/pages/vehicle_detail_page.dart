@@ -174,7 +174,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.calendar_today,
                   label: 'Año / Modelo',
-                  value: '${vehiculo.ano}',
+                  value: vehiculo.anoTexto, // P5: el año puede ser «No disponible»
                 ),
               ),
               const SizedBox(width: 14),
@@ -182,7 +182,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.palette_outlined,
                   label: 'Color de Carrocería',
-                  value: vehiculo.color ?? 'Gris',
+                  value: vehiculo.color, // P5: «No disponible» si falta, no 'Gris'
                 ),
               ),
               const SizedBox(width: 14),
@@ -220,9 +220,8 @@ class VehicleDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  vehiculo.descripcion != null && vehiculo.descripcion!.isNotEmpty
-                      ? vehiculo.descripcion!
-                      : 'Vehículo en óptimas condiciones mecánicas y de latonería. Mantenimientos preventivos al día. Documentación lista para traspaso sin multas ni pignoraciones.',
+                  // P5: sin descripción se muestra «No disponible», no un texto supuesto.
+                  vehiculo.descripcion,
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.grey.shade800,

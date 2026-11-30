@@ -8,12 +8,19 @@ class VehicleCard extends StatelessWidget {
   final VoidCallback onToggleFavorite;
   final VoidCallback? onTap;
 
+  // Selección para comparar (F-06). Agregado por P5 (Emmanuel). Si
+  // `onToggleSeleccion` es null, la tarjeta no muestra la casilla.
+  final bool seleccionado;
+  final VoidCallback? onToggleSeleccion;
+
   const VehicleCard({
     Key? key,
     required this.vehiculo,
     required this.isFavorite,
     required this.onToggleFavorite,
     this.onTap,
+    this.seleccionado = false,
+    this.onToggleSeleccion,
   }) : super(key: key);
 
   @override
@@ -153,6 +160,33 @@ class VehicleCard extends StatelessWidget {
               ),
 
               const SizedBox(width: 12),
+
+              // Casilla para comparar (P5)
+              if (onToggleSeleccion != null) ...[
+                Tooltip(
+                  message: seleccionado
+                      ? 'Quitar de la comparación'
+                      : 'Marcar para comparar',
+                  child: InkWell(
+                    key: ValueKey('comparar-${vehiculo.id}'),
+                    borderRadius: BorderRadius.circular(50),
+                    onTap: onToggleSeleccion,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(
+                        seleccionado
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        color: seleccionado
+                            ? const Color(0xFF0F2041)
+                            : Colors.grey.shade600,
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
 
               // Botón de favorito con corazón
               Tooltip(

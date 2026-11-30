@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../core/errores_supabase.dart';
 import '../models/vehiculo.dart';
 import '../services/favoritos_service.dart';
-// TODO(P4): cuando VehiculosService use Supabase, reemplazar esta fuente de datos
 import '../services/vehiculos_service.dart';
 import '../widgets/widgets.dart';
 
@@ -11,23 +10,21 @@ import '../widgets/widgets.dart';
 /// Los ids salen de [FavoritosService]; la página los cruza con los
 /// anuncios que tenga [VehiculosService].
 class FavoritesPage extends StatefulWidget {
-  /// Se conservan por compatibilidad con quien construye la página y se
-  /// ignoran: los favoritos se leen y se cambian en [FavoritosService].
-  final List<VehiculoAnuncio>? favoritos;
-  final ValueChanged<VehiculoAnuncio>? onRemoveFavorite;
-
   final ValueChanged<VehiculoAnuncio> onSelectVehicle;
   final VoidCallback onExplore;
+
+  /// Se llama después de quitar un favorito, para que quien aloja la página
+  /// actualice su contador.
+  final VoidCallback? onCambio;
 
   /// Si no se entrega, usa la instancia compartida.
   final FavoritosService? favoritosService;
 
   const FavoritesPage({
     Key? key,
-    this.favoritos,
-    this.onRemoveFavorite,
     required this.onSelectVehicle,
     required this.onExplore,
+    this.onCambio,
     this.favoritosService,
   }) : super(key: key);
 
@@ -59,8 +56,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     String? error;
     try {
       final ids = await _favoritos.obtenerIds();
-      // TODO(P4): cuando VehiculosService use Supabase, reemplazar esta fuente de datos
-      final todos = await VehiculosService().obtenerVehiculos();
+            final todos = await VehiculosService().obtenerVehiculos();
       vehiculos = todos.where((v) => ids.contains(v.id)).toList();
     } on ErrorFavoritos catch (e) {
       error = e.mensaje;
@@ -100,6 +96,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     setState(() {
       _vehiculos = _vehiculos.where((v) => ids.contains(v.id)).toList();
     });
+    widget.onCambio?.call();
   }
 
   @override

@@ -33,6 +33,8 @@ void main() {
       '/auth/v1/token' => (200, sesion()),
       '/auth/v1/logout' => (204, null),
       '/rest/v1/usuarios' => (200, [filaPrueba(rol: rol)]),
+      // P5: EmployeeScreen ahora lee anuncios de Supabase al abrirse.
+      '/rest/v1/anuncios' => (200, <Object>[]),
       _ => (404, {'msg': 'ruta no esperada'}),
     };
     return http.Response(

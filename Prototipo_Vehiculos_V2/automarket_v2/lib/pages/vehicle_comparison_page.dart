@@ -90,14 +90,15 @@ class _VehicleComparisonPageState extends State<VehicleComparisonPage> {
     return limpio.isEmpty ? _noDisponible : limpio;
   }
 
-  /// `fromMap` usa 0 para un precio ausente y el formulario no admite 0.
+  /// Un precio ausente es nulo; un 0 (que el formulario no admite) tampoco
+  /// es un precio publicado.
   String _precio(VehiculoAnuncio v) =>
-      v.precio > 0 ? v.precioFormateado : _noDisponible;
+      (v.precio ?? 0) > 0 ? v.precioFormateado : _noDisponible;
 
   List<(String, String Function(VehiculoAnuncio))> get _filas => [
         ('Marca', (v) => _textoOAusente(v.marca)),
         ('Modelo', (v) => _textoOAusente(v.linea)),
-        ('Año', (v) => '${v.ano}'),
+        ('Año', (v) => v.anoTexto),
         ('Precio publicado', _precio),
         ('Kilometraje', (v) => v.kilometrajeFormateado),
         ('Ciudad', (v) => _textoOAusente(v.ciudad)),
