@@ -51,8 +51,9 @@ La lista sale de revisar el código. Las pruebas automáticas usan servidores o 
 ### Anuncios (empleado)
 
 - Lista de anuncios leída de Supabase, con los obtenidos más recientemente primero y el total en pantalla.
-- Búsqueda por texto en marca, línea, título, ciudad, tipo de publicador y combustible. Se hace en memoria, sobre los anuncios ya cargados.
-- Ficha con precio en COP, ciudad, kilometraje en km, transmisión, combustible, año, color, tipo de publicador y descripción.
+- Búsqueda por texto en marca, línea, título, ciudad, tipo de publicador y combustible.
+- Filtros estructurados por marca, modelo dependiente, rango de año, rango de precio en COP, rango de kilometraje en km, y ciudad, con chips de filtros activos y opción de limpiarlos (F-04).
+- Ficha técnica completa con rótulo formal «Precio publicado» en COP, datos y nombre del publicador, tipo de vehículo, portal de origen, fecha de obtención, especificaciones (km, transmisión, combustible, año, color, descripción) y enlace al anuncio original («Ver anuncio original») (F-05).
 - Un dato ausente se muestra como «No disponible».
 - Galería de fotos de solo lectura, desde Supabase Storage.
 
@@ -381,8 +382,8 @@ Versión de entrega académica (2026-11-30), con el trabajo del equipo integrado
 | Área | Limitación |
 | --- | --- |
 | Obtención de anuncios | No es automática ni consulta un portal (RF-15, RNF-07). Hay importación manual desde JSON |
-| Búsqueda | No hay filtros por marca, modelo, año, precio, kilometraje o ciudad, ni controles para quitarlos (RF-02, RF-03, RF-04, RF-06) |
-| Ficha | No muestra el nombre del publicador, el tipo de vehículo, el portal de origen ni la fecha de obtención; el precio no lleva el rótulo «Precio publicado». No permite abrir el anuncio original (RF-11) |
+| Búsqueda | Búsqueda por texto y filtros estructurados (marca, modelo, año, precio, kilometraje, ciudad) implementados en el cliente (RF-01 a RF-06) |
+| Ficha | Ficha completa con «Precio publicado», publicador, trazabilidad (tipo de vehículo, portal, fecha de obtención) y enlace al anuncio original (RF-07 a RF-11) |
 | Comparación | No incluye el tipo de vehículo ni el nombre del publicador. Solo se inicia desde «Explorar»; la selección se pierde al abrir una ficha o cambiar de pestaña |
 | Sesión | No hay cierre por inactividad (RNF-12) |
 | Cuentas | No se puede cambiar el correo, reiniciar la contraseña ni borrar cuentas desde la aplicación. Si falla el guardado del perfil, puede quedar una cuenta de Auth sin fila en `usuarios` |
@@ -445,7 +446,7 @@ No es un registro completo de autoría y puede incluir trabajo fuera del área a
 | Isabella Sandoval | Administración de cuentas | Spec, plan y tareas de F-02; traspaso de P3 |
 | Isabella Sandoval | Primera versión del prototipo | Solo Git (`853303b`); autoría inferida |
 | Emmanuel Muñoz | Favoritos, comparación y galería de fotos; migración mínima de la lectura de anuncios a Supabase y selección en la lista, en archivos asignados a P4 | Traspaso de P5; plan y tareas de F-06; comentarios del código |
-| Juan Fernando Devia | Mejoras del prototipo y cierre de sesión en `employee_screen.dart` (pantalla del rol empleado) | Git (`5d88be0`, `3892d16`, autor «Duvias»);. El traspaso de P4 describe el cierre |
+| Juan Fernando Devia | Búsqueda y filtros estructurados (F-04), ficha técnica completa (F-05), pruebas de anuncios y cierre de sesión en `employee_screen.dart` | Plan y tareas de F-04 y F-05; pruebas en `test/vehiculos/`; Git (`5d88be0`, `3892d16`) |
 
 Los traspasos no están versionados. «Autoría inferida» significa que el autor de Git se relacionó con el integrante por los datos de sus commits; no es una confirmación. Los nombres de los integrantes salen de la lista del repositorio.
 

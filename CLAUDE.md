@@ -17,8 +17,6 @@ Guía de trabajo para Claude Code en este repositorio. Describe el estado del c�
 El MVP del PRD incluye cosas que **no** están en el código:
 
 - Obtención automática desde un portal (solo hay SQL de prueba e importación manual desde JSON).
-- Filtros de búsqueda (solo texto, en memoria).
-- En la ficha: nombre del publicador, tipo de vehículo, portal, fecha de obtención, rótulo «Precio publicado» y enlace al original.
 - Diseño para celular y cierre por inactividad.
 
 Fuera del MVP: *machine learning*, estimación de precios, tendencias, histórico y varios portales a la vez. La IA del prototipo se retiró; no la reintroduzcas.
@@ -60,7 +58,7 @@ Relacionar un autor de Git con un integrante es una **inferencia** a partir de l
 
 ### Qué existe hoy
 
-Lo determina el código, descrito en las demás secciones de este archivo. No todo lo asignado está: faltan los filtros (área de P4) y la ficha está incompleta (P4); la creación de anuncios (P5) se retiró por AD-06 y la aplicación no sube fotos, solo las muestra. Las siglas indican a qué área pertenece cada punto, no quién causó la diferencia.
+Lo determina el código, descrito en las demás secciones de este archivo. De P4 se completaron los filtros estructurados de búsqueda (F-04) y la ficha técnica de anuncio (F-05); de P5, la creación de anuncios se retiró por AD-06 y la aplicación no sube fotos, solo las muestra.
 
 Además:
 
@@ -218,7 +216,7 @@ Estado el 2026-11-30 con Flutter 3.50.0:
 
 | Comando | Resultado |
 | --- | --- |
-| `flutter test --no-pub` | 188 pasan, ninguna omitida |
+| `flutter test --no-pub` | 201 pasan, ninguna omitida |
 | `flutter analyze --no-pub` | 34 `info` (APIs obsoletas, incluidos `anonKey` y el *import* de Material, y un `const`), 0 errores y advertencias. Sale con código distinto de cero; `--no-fatal-infos` no trata los `info` como fallo |
 | `flutter build web --no-pub` | Compila |
 | `flutter pub get --enforce-lockfile` | Falla: resolver con esta versión cambiaría `pubspec.lock` |

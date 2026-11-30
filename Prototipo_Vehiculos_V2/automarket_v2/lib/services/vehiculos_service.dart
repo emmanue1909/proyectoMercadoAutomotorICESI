@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../core/errores_supabase.dart';
 import '../core/supabase_cliente.dart';
+import '../models/filtros_vehiculo.dart';
 import '../models/vehiculo.dart';
 
 /// Fallo de la consulta de anuncios, con un [mensaje] ya en español.
@@ -103,12 +104,15 @@ class VehiculosService {
 
   final VehiculosBackend _backend;
 
-  /// Los anuncios de Supabase.
+  /// Los anuncios de Supabase, opcionalmente filtrados con [filtros].
   ///
-  /// Lanza [ErrorVehiculos] si la consulta falla. Sin filtros todavía.
-  Future<List<VehiculoAnuncio>> obtenerVehiculos() async {
+  /// Lanza [ErrorVehiculos] si la consulta falla.
+  Future<List<VehiculoAnuncio>> obtenerVehiculos({FiltrosVehiculo? filtros}) async {
     final remotos = await _backend.obtenerTodos();
-    return List.unmodifiable(remotos);
+    if (filtros == null || !filtros.hayFiltrosActivos) {
+      return List.unmodifiable(remotos);
+    }
+    return List.unmodifiable(remotos.where(filtros.cumple));
   }
 
   /// El anuncio con ese `id`, o `null` si no existe.
