@@ -1,47 +1,62 @@
+/// Una cuenta de la tabla `usuarios`.
+///
+/// Los campos son exactamente los de la tabla (`docs/modelo.md`): el `id` es el
+/// mismo `uuid` de Auth (AD-03) y `rol` solo puede ser 'empleado' o
+/// 'administrador', en minúscula, porque la base lo exige con una restricción.
+///
+/// El prototipo tenía `cedula` y `fechaIngreso`: la tabla no tiene esas
+/// columnas y el contrato del equipo no se cambia sin avisar, así que salen.
 class Trabajador {
   final String id;
   final String nombre;
-  final String cedula;
   final String correo;
-  final String telefono;
   final String rol;
-  final String sucursal;
-  final String fechaIngreso;
+  final String? telefono;
+  final String? sucursal;
+  final bool activo;
 
-  Trabajador({
+  const Trabajador({
     required this.id,
     required this.nombre,
-    required this.cedula,
     required this.correo,
-    required this.telefono,
     required this.rol,
-    required this.sucursal,
-    required this.fechaIngreso,
+    this.telefono,
+    this.sucursal,
+    this.activo = true,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'nombre': nombre,
-      'cedula': cedula,
-      'correo': correo,
-      'telefono': telefono,
-      'rol': rol,
-      'sucursal': sucursal,
-      'fechaIngreso': fechaIngreso,
-    };
-  }
+  static const String rolEmpleado = 'empleado';
+  static const String rolAdministrador = 'administrador';
 
-  factory Trabajador.fromMap(Map<String, dynamic> map) {
+  /// Los dos únicos valores que la restricción de la base acepta.
+  static const List<String> rolesValidos = [rolEmpleado, rolAdministrador];
+
+  /// Lo que no tiene valor se muestra así, nunca como un dato supuesto (AD-05).
+  static const String sinDato = 'No disponible';
+
+  bool get esAdministrador => rol == rolAdministrador;
+
+  /// En la base el rol va en minúscula; en pantalla se muestra capitalizado.
+  String get rolVisible => esAdministrador ? 'Administrador' : 'Empleado';
+
+  String get estadoVisible => activo ? 'Activa' : 'Desactivada';
+
+  String get telefonoVisible =>
+      (telefono == null || telefono!.trim().isEmpty) ? sinDato : telefono!;
+
+  String get sucursalVisible =>
+      (sucursal == null || sucursal!.trim().isEmpty) ? sinDato : sucursal!;
+
+  /// Construye el trabajador a partir de una fila de `usuarios`.
+  factory Trabajador.desdeFila(Map<String, dynamic> fila) {
     return Trabajador(
-      id: map['id']?.toString() ?? '',
-      nombre: map['nombre']?.toString() ?? '',
-      cedula: map['cedula']?.toString() ?? '',
-      correo: map['correo']?.toString() ?? '',
-      telefono: map['telefono']?.toString() ?? '',
-      rol: map['rol']?.toString() ?? 'Empleado',
-      sucursal: map['sucursal']?.toString() ?? 'Sede Principal',
-      fechaIngreso: map['fechaIngreso']?.toString() ?? '',
+      id: fila['id']?.toString() ?? '',
+      nombre: fila['nombre']?.toString() ?? '',
+      correo: fila['correo']?.toString() ?? '',
+      rol: fila['rol']?.toString() ?? rolEmpleado,
+      telefono: fila['telefono']?.toString(),
+      sucursal: fila['sucursal']?.toString(),
+      activo: fila['activo'] is bool ? fila['activo'] as bool : true,
     );
   }
 }

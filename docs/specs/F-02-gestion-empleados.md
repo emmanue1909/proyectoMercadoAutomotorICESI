@@ -1,10 +1,10 @@
 ---
 id: F-02
 titulo: Gestionar cuentas de empleados
-version: 0.1.0
-fecha: 2026-11-06
+version: 0.2.0
+fecha: 2026-11-29
 estado: borrador
-autores: [Equipo del proyecto]
+autores: [Equipo del proyecto, Isabella Sandoval (P3)]
 requisitos: [RF-19, RF-20, RF-21, RF-25]
 depende_de: [F-01]
 ---
@@ -19,7 +19,7 @@ El administrador crea, consulta, edita y desactiva las cuentas de los empleados,
 
 1. El administrador inicia sesión y ve la lista de empleados con su nombre, correo y estado.
 2. Pulsa «Crear empleado».
-3. Ingresa el nombre, el correo y una contraseña inicial de al menos 8 caracteres.
+3. Ingresa el nombre, el correo, una contraseña inicial de al menos 8 caracteres, el rol, y opcionalmente el teléfono y la sede.
 4. Pulsa «Guardar» y el sistema muestra al nuevo empleado en la lista como «Activa».
 5. El empleado inicia sesión con esos datos (ver F-01).
 
@@ -27,9 +27,10 @@ El administrador crea, consulta, edita y desactiva las cuentas de los empleados,
 
 - **A1 · Correo repetido:** el correo ya pertenece a otra cuenta; el sistema lo avisa y no crea la cuenta.
 - **A2 · Contraseña corta:** la contraseña tiene menos de 8 caracteres; el sistema lo avisa y no crea la cuenta.
-- **A3 · Editar:** el administrador cambia el nombre o el correo de un empleado y guarda; la lista muestra los datos nuevos.
+- **A3 · Editar:** el administrador cambia el nombre, el teléfono, la sede o el rol de un empleado y guarda; la lista muestra los datos nuevos. El correo no se puede cambiar desde la aplicación.
 - **A4 · Desactivar:** el administrador desactiva una cuenta; el empleado ya no puede iniciar sesión. Puede volver a activarla.
 - **A5 · Empleado en el módulo:** si un empleado intenta abrir el módulo de gestión, el sistema se lo impide.
+- **A6 · Confirmación de correo activada:** si el proyecto exige confirmar el correo, la cuenta se crea y aparece en la lista, pero el sistema avisa que el empleado no podrá entrar hasta confirmarlo.
 
 ## Reglas
 
@@ -38,6 +39,9 @@ El administrador crea, consulta, edita y desactiva las cuentas de los empleados,
 - La contraseña tiene mínimo 8 caracteres.
 - Desactivar una cuenta no borra al empleado de la lista; queda con estado «Desactivada».
 - Nunca se muestra la contraseña de un empleado.
+- El rol de una cuenta es `empleado` o `administrador`, en minúscula.
+- El correo no se cambia desde la aplicación: cambiarlo exige cambiarlo también en Auth, y eso necesita la clave secreta del proyecto.
+- El administrador no puede desactivar su propia cuenta.
 
 ## Estados
 
@@ -47,7 +51,7 @@ El administrador crea, consulta, edita y desactiva las cuentas de los empleados,
 
 ## Datos
 
-- Empleado: nombre, correo, estado (activa o desactivada).
+- Empleado: nombre, correo, rol, teléfono, sede y estado (activa o desactivada).
 
 ## Criterios de aceptación
 
@@ -60,19 +64,22 @@ El administrador crea, consulta, edita y desactiva las cuentas de los empleados,
 - **CA-7** Dado un empleado con sesión iniciada, cuando intenta abrir el módulo de gestión, entonces ve «No tienes permiso para ver esta sección» y ninguna cuenta.
 - **CA-8** Dado que no hay empleados, cuando el administrador abre el módulo, entonces ve «Aún no hay empleados» y el botón «Crear empleado».
 - **CA-9** Dado que falla la conexión, cuando el administrador pulsa «Guardar», entonces ve «No se pudo completar la acción», un botón para reintentar y los datos escritos intactos.
+- **CA-10** Dado el administrador en el módulo, cuando intenta desactivar su propia cuenta, entonces el sistema se lo impide y su cuenta sigue activa.
 
 ## Fuera de alcance
 
 - Borrar cuentas de forma definitiva.
+- Cambiar el correo o reiniciar la contraseña de un empleado desde la aplicación.
 - Gestionar portales, extracciones o modelos.
 - Asignar permisos distintos a cada empleado.
 
 ## Preguntas abiertas
 
-- ¿Puede haber más de un administrador y quién lo crea?
-- ¿Quién define la contraseña inicial y cómo se la entregan al empleado?
-- ¿El administrador puede reiniciar la contraseña de un empleado?
+- ~~¿Puede haber más de un administrador y quién lo crea?~~ Resuelto en 0.2.0: el administrador puede crear cuentas con rol `administrador` desde el mismo formulario.
+- ~~¿Quién define la contraseña inicial y cómo se la entregan al empleado?~~ Resuelto en 0.2.0: la define el administrador al crear la cuenta y se la entrega al empleado por fuera de la aplicación.
+- ¿El administrador puede reiniciar la contraseña de un empleado? Hoy no: requiere la clave secreta del proyecto, que no puede ir en la aplicación.
 
 ## Historial
 
+- 0.2.0 · 2026-11-29 · Se ajusta a las columnas reales de `usuarios`, al rol en minúscula y al correo no editable. Se agregan A6 y CA-10 y se resuelven dos preguntas abiertas.
 - 0.1.0 · 2026-11-06 · Primera versión.
