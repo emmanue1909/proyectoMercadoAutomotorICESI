@@ -1,14 +1,5 @@
-/// Reproduce el fallo de «Cerrar Sesión» con las pantallas, el `AuthService`
+/// Verifica «Cerrar Sesión» con las pantallas, el `AuthService`
 /// compartido y el SDK reales. Solo el servidor de Supabase es simulado.
-///
-/// BLOQUEADA (T-F01-11): `employee_screen.dart` (P4) y `admin_screen.dart`
-/// (P3) navegan al login sin cerrar la sesión, así que hoy falla. Para
-/// ejecutarla:
-///
-///   flutter test test/auth/cierre_desde_pantallas_test.dart
-///       --dart-define=CIERRE_INTEGRADO=true
-///
-/// Cuando las dos pantallas llamen a `cerrarSesion`, hay que quitar el `skip`.
 library;
 
 // `http` llega con `supabase_flutter`; no se agrega a `pubspec.yaml`.
@@ -30,8 +21,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fake_auth_backend.dart';
 import 'supabase_auth_backend_test.dart' show sesion;
-
-const bool _cierreIntegrado = bool.fromEnvironment('CIERRE_INTEGRADO');
 
 void main() {
   var rol = 'empleado';
@@ -159,6 +148,5 @@ void main() {
           'avisoAlServidor=true, alRecargar: login=1 modulo=0';
       expect(obtenido, {'empleado': cerrada, 'administrador': cerrada});
     },
-    skip: !_cierreIntegrado,
   );
 }

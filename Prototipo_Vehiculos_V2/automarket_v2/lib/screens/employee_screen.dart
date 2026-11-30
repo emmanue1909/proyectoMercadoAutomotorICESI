@@ -6,7 +6,7 @@ import '../pages/vehicle_list_page.dart';
 import '../pages/vehicle_detail_page.dart';
 import '../pages/vehicle_create_page.dart';
 import '../pages/favorites_page.dart';
-import 'login_screen.dart';
+import '../services/auth_service.dart';
 
 enum MainFlowView {
   lista,
@@ -167,6 +167,17 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     );
   }
 
+  Future<void> _cerrarSesion() async {
+    try {
+      await AuthService().cerrarSesion();
+    } on ErrorAutenticacion {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cerrar la sesión')),
+      );
+    }
+  }
+
   Widget _buildBody() {
     if (_cargando) {
       return const Center(child: CircularProgressIndicator());
@@ -261,12 +272,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                 _selectedVehiculo = null;
               });
             },
-            onLogout: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-              );
-            },
+            onLogout: _cerrarSesion,
             items: [
               const SidebarItemData(
                 icon: Icons.search,
