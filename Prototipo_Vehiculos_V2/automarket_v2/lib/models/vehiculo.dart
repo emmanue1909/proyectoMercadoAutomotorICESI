@@ -97,6 +97,26 @@ class VehiculoAnuncio {
   bool get tieneCiudad => _hay(_ciudad);
   bool get tieneColor => _hay(_color);
   bool get tieneDescripcion => _hay(_descripcion);
+  bool get tienePublicador => _hay(_publicador);
+  bool get tienePublicadorNombre => _hay(publicadorNombre);
+  bool get tienePortalOrigen => _hay(portalOrigen);
+  bool get tieneTipoVehiculo => _hay(tipoVehiculo);
+  bool get tieneUrlOriginal => _hay(urlOriginal);
+
+  String get portalOrigenTexto => _texto(portalOrigen);
+  String get tipoVehiculoTexto => _texto(tipoVehiculo);
+  String get publicadorNombreTexto => _texto(publicadorNombre);
+
+  /// Información del publicador para la ficha (RF-09, CA-3, CA-5).
+  String get publicadorDisplay {
+    if (tienePublicadorNombre) {
+      return publicadorNombre!;
+    }
+    if (tienePublicador) {
+      return publicador;
+    }
+    return noDisponible;
+  }
 
   /// Compatibilidad para código existente que lee vehiculo.ubicacion
   String get ubicacion => ciudad;

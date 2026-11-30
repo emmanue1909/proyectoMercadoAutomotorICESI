@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/errores_supabase.dart';
+import '../models/filtros_vehiculo.dart';
 import '../models/vehiculo.dart';
 import '../services/favoritos_service.dart';
 import '../services/vehiculos_service.dart';
@@ -37,6 +38,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   MainFlowView _currentFlowView = MainFlowView.lista;
   VehiculoAnuncio? _selectedVehiculo;
   String _searchQuery = '';
+  FiltrosVehiculo _filtros = FiltrosVehiculo.vacio;
 
   @override
   void initState() {
@@ -81,6 +83,40 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     setState(() {
       _searchQuery = query;
     });
+  }
+
+  void _onFiltrosChanged(FiltrosVehiculo filtros) {
+    setState(() {
+      _filtros = filtros;
+    });
+  }
+
+  void _onLimpiarFiltros() {
+    setState(() {
+      _filtros = FiltrosVehiculo.vacio;
+    });
+  }
+
+  void _onOpenOriginal(VehiculoAnuncio vehiculo) {
+    final url = vehiculo.urlOriginal;
+    if (url == null || url.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('No hay enlace al anuncio original disponible'),
+          ),
+        );
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Abriendo anuncio original: $url'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   void _onSelectVehicle(VehiculoAnuncio v) {
@@ -212,14 +248,17 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
       switch (_currentFlowView) {
         case MainFlowView.lista:
           final filtrados = _vehiculos.where((v) {
-            if (_searchQuery.isEmpty) return true;
-            final q = _searchQuery.toLowerCase();
-            return v.marca.toLowerCase().contains(q) ||
-                v.linea.toLowerCase().contains(q) ||
-                v.titulo.toLowerCase().contains(q) ||
-                v.ubicacion.toLowerCase().contains(q) ||
-                v.publicador.toLowerCase().contains(q) ||
-                v.combustible.toLowerCase().contains(q);
+            if (_searchQuery.isNotEmpty) {
+              final q = _searchQuery.toLowerCase();
+              final cumpleTexto = v.marca.toLowerCase().contains(q) ||
+                  v.linea.toLowerCase().contains(q) ||
+                  v.titulo.toLowerCase().contains(q) ||
+                  v.ubicacion.toLowerCase().contains(q) ||
+                  v.publicador.toLowerCase().contains(q) ||
+                  v.combustible.toLowerCase().contains(q);
+              if (!cumpleTexto) return false;
+            }
+            return _filtros.cumple(v);
           }).toList();
 
           return VehicleListPage(
@@ -229,11 +268,37 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             onSearchChanged: _onSearchChanged,
             onSelectVehicle: _onSelectVehicle,
             onToggleFavorite: _onToggleFavorite,
+            filtros: _filtros,
+            onFiltrosChanged: _onFiltrosChanged,
+            onLimpiarFiltros: _onLimpiarFiltros,
+            todosLosVehiculos: _vehiculos,
           );
 
         case MainFlowView.detalle:
           if (_selectedVehiculo == null) {
-            return const Center(child: Text('Ningún vehículo seleccionado'));
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.info_outline, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Este anuncio ya no está disponible',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F2041),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'Volver a la lista',
+                    icon: Icons.arrow_back,
+                    onPressed: _onBackToList,
+                  ),
+                ],
+              ),
+            );
           }
           return VehicleDetailPage(
             vehiculo: _selectedVehiculo!,
@@ -242,6 +307,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             onBack: _onBackToList,
             onContactSeller: () => _onContactSeller(_selectedVehiculo!),
             onVerFotos: _onVerFotos,
+            onOpenOriginal: () => _onOpenOriginal(_selectedVehiculo!),
           );
 
         case MainFlowView.fotos:
@@ -308,7 +374,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             items: [
               const SidebarItemData(
                 icon: Icons.search,
-                label: 'Explorar (Scraping)',
+                label: 'Explorar',
               ),
               SidebarItemData(
                 icon: Icons.favorite,
