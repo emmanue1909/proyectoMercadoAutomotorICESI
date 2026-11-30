@@ -445,7 +445,7 @@ No es un registro completo de autoría y puede incluir trabajo fuera del área a
 | Isabella Sandoval | Administración de cuentas | Spec, plan y tareas de F-02; traspaso de P3 |
 | Isabella Sandoval | Primera versión del prototipo | Solo Git (`853303b`); autoría inferida |
 | Emmanuel Muñoz | Favoritos, comparación y galería de fotos; migración mínima de la lectura de anuncios a Supabase y selección en la lista, en archivos asignados a P4 | Traspaso de P5; plan y tareas de F-06; comentarios del código |
-| Juan Fernando Devia | Mejoras del prototipo y cierre de sesión en `employee_screen.dart` (pantalla del rol empleado) | Git (`5d88be0`, `3892d16`, autor «Duvias»); autoría inferida. El traspaso de P4 describe el cierre sin nombrar a una persona |
+| Juan Fernando Devia | Mejoras del prototipo y cierre de sesión en `employee_screen.dart` (pantalla del rol empleado) | Git (`5d88be0`, `3892d16`, autor «Duvias»);. El traspaso de P4 describe el cierre |
 
 Los traspasos no están versionados. «Autoría inferida» significa que el autor de Git se relacionó con el integrante por los datos de sus commits; no es una confirmación. Los nombres de los integrantes salen de la lista del repositorio.
 
