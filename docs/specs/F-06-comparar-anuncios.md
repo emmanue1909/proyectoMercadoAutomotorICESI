@@ -1,11 +1,11 @@
 ---
 id: F-06
 titulo: Comparar anuncios
-version: 0.1.1
-fecha: 2026-11-06
+version: 0.2.0
+fecha: 2026-11-29
 estado: borrador
 autores: [Equipo del proyecto]
-requisitos: [RF-12, RF-13, RF-14]
+requisitos: [RF-12, RF-13, RF-14, RF-27, RF-28]
 depende_de: [F-04, F-05]
 ---
 
@@ -59,6 +59,47 @@ El empleado pone lado a lado entre 2 y 4 anuncios y contrasta sus atributos y pr
 - **CA-8** Dado una comparación de dos anuncios, cuando quita uno, entonces vuelve a la lista con el otro aún marcado.
 - **CA-9** Dado que falla la comparación, cuando pulsa «Comparar», entonces ve «No se pudo armar la comparación», un botón para reintentar y sus anuncios aún marcados.
 
+## Favoritos (RF-27, RF-28)
+
+Esta sección agrega los favoritos a la spec. Los criterios de la comparación no cambian.
+
+### Flujo de favoritos
+
+1. El empleado marca un anuncio como favorito.
+2. El sistema guarda la marca en la cuenta del empleado.
+3. El empleado abre su lista de favoritos y ve los anuncios marcados.
+4. El empleado elige un anuncio de la lista para ver su ficha (ver F-05) o lo desmarca.
+
+### Reglas de favoritos
+
+- Cada cuenta tiene sus propios favoritos; un empleado no ve los de otro.
+- Un anuncio se marca una sola vez por cuenta; marcarlo otra vez no produce un error ni lo repite.
+- La marca se conserva al cerrar sesión y al volver a iniciarla.
+- La lista de favoritos muestra los mismos datos de cada anuncio que la lista de anuncios (ver F-04).
+
+### Estados de favoritos
+
+- **Cargando:** la lista muestra un indicador de carga con «Cargando tus favoritos...».
+- **Vacío:** «Aún no tienes vehículos en favoritos.» y el botón «Explorar Anuncios».
+- **Error:** el mensaje del error y un botón «Reintentar».
+
+### Datos de favoritos
+
+- Favorito: cuenta, anuncio y fecha en que se marcó.
+
+### Criterios de aceptación de favoritos
+
+- **CA-10** Dado un anuncio que no está en sus favoritos, cuando el empleado lo marca, entonces el anuncio aparece en su lista de favoritos.
+- **CA-11** Dado un anuncio favorito, cuando el empleado lo desmarca, entonces deja de aparecer en su lista de favoritos.
+- **CA-12** Dado un empleado con favoritos, cuando cierra sesión y vuelve a iniciarla, entonces ve los mismos favoritos.
+- **CA-13** Dado dos empleados, cuando uno marca un anuncio, entonces el otro no lo ve en su lista de favoritos.
+- **CA-14** Dado un empleado sin favoritos, cuando abre su lista, entonces ve «Aún no tienes vehículos en favoritos.» y el botón «Explorar Anuncios».
+- **CA-15** Dado la lista de favoritos, cuando el empleado elige un anuncio, entonces ve su ficha.
+- **CA-16** Dado que la lista de favoritos está cargando, cuando el empleado la abre, entonces ve un indicador de carga con «Cargando tus favoritos...».
+- **CA-17** Dado que falla la carga de la lista, cuando el empleado la abre, entonces ve el mensaje del error y un botón «Reintentar», y al pulsarlo la lista vuelve a cargarse.
+- **CA-18** Dado que falla al marcar o desmarcar un anuncio, cuando el empleado lo intenta, entonces ve el mensaje del error y el anuncio conserva su estado anterior.
+- **CA-19** Dado que no ha iniciado sesión, cuando intenta ver o cambiar favoritos, entonces ve «Inicia sesión para ver tus favoritos.» y nada cambia.
+
 ## Fuera de alcance
 
 - Guardar o compartir una comparación.
@@ -72,5 +113,6 @@ El empleado pone lado a lado entre 2 y 4 anuncios y contrasta sus atributos y pr
 
 ## Historial
 
+- 0.2.0 · 2026-11-29 · Se agregan los favoritos (RF-27, RF-28) con los criterios CA-10 a CA-19, como pedía la nota de F-05 0.1.2. Los criterios de la comparación no cambian.
 - 0.1.1 · 2026-11-06 · El tiempo de respuesta queda como deseable, igual que su requisito.
 - 0.1.0 · 2026-11-06 · Primera versión.

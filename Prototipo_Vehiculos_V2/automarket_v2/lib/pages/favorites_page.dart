@@ -1,23 +1,114 @@
 import 'package:flutter/material.dart';
+import '../core/errores_supabase.dart';
 import '../models/vehiculo.dart';
+import '../services/favoritos_service.dart';
+import '../services/vehiculos_service.dart';
 import '../widgets/widgets.dart';
 
-class FavoritesPage extends StatelessWidget {
-  final List<VehiculoAnuncio> favoritos;
+/// Lista de los anuncios que la cuenta marcó como favoritos.
+///
+/// Los ids salen de [FavoritosService]; la página los cruza con los
+/// anuncios que tenga [VehiculosService].
+class FavoritesPage extends StatefulWidget {
   final ValueChanged<VehiculoAnuncio> onSelectVehicle;
-  final ValueChanged<VehiculoAnuncio> onRemoveFavorite;
   final VoidCallback onExplore;
+
+  /// Se llama después de quitar un favorito, para que quien aloja la página
+  /// actualice su contador.
+  final VoidCallback? onCambio;
+
+  /// Si no se entrega, usa la instancia compartida.
+  final FavoritosService? favoritosService;
 
   const FavoritesPage({
     Key? key,
-    required this.favoritos,
     required this.onSelectVehicle,
-    required this.onRemoveFavorite,
     required this.onExplore,
+    this.onCambio,
+    this.favoritosService,
   }) : super(key: key);
 
   @override
+  State<FavoritesPage> createState() => _FavoritesPageState();
+}
+
+class _FavoritesPageState extends State<FavoritesPage> {
+  FavoritosService get _favoritos =>
+      widget.favoritosService ?? FavoritosService();
+
+  bool _cargando = true;
+  String? _error;
+  List<VehiculoAnuncio> _vehiculos = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+
+    List<VehiculoAnuncio> vehiculos = const [];
+    String? error;
+    try {
+      final ids = await _favoritos.obtenerIds();
+            final todos = await VehiculosService().obtenerVehiculos();
+      vehiculos = todos.where((v) => ids.contains(v.id)).toList();
+    } on ErrorFavoritos catch (e) {
+      error = e.mensaje;
+    } catch (e) {
+      error = mensajeDeError(e);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _cargando = false;
+      _error = error;
+      _vehiculos = vehiculos;
+    });
+  }
+
+  Future<void> _alternar(VehiculoAnuncio vehiculo) async {
+    String? error;
+    try {
+      await _favoritos.alternar(vehiculo.id);
+    } on ErrorFavoritos catch (e) {
+      error = e.mensaje;
+    } catch (e) {
+      error = mensajeDeError(e);
+    }
+
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
+    // alternar ya actualizó la memoria del servicio: solo se relee de ahí.
+    final ids = await _favoritos.obtenerIds().catchError((_) => <String>{});
+    if (!mounted) return;
+    setState(() {
+      _vehiculos = _vehiculos.where((v) => ids.contains(v.id)).toList();
+    });
+    widget.onCambio?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_cargando) {
+      return const AppLoading(mensaje: 'Cargando tus favoritos...');
+    }
+    if (_error != null) {
+      return AppErrorView(mensaje: _error!, onRetry: _cargar);
+    }
+
+    final favoritos = _vehiculos;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -58,7 +149,7 @@ class FavoritesPage extends StatelessWidget {
                       AppButton(
                         label: 'Explorar Anuncios',
                         icon: Icons.search,
-                        onPressed: onExplore,
+                        onPressed: widget.onExplore,
                       ),
                     ],
                   ),
@@ -71,8 +162,8 @@ class FavoritesPage extends StatelessWidget {
                     return VehicleCard(
                       vehiculo: vehiculo,
                       isFavorite: true,
-                      onToggleFavorite: () => onRemoveFavorite(vehiculo),
-                      onTap: () => onSelectVehicle(vehiculo),
+                      onToggleFavorite: () => _alternar(vehiculo),
+                      onTap: () => widget.onSelectVehicle(vehiculo),
                     );
                   },
                 ),

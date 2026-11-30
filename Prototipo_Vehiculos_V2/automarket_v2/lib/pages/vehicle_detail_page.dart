@@ -9,6 +9,9 @@ class VehicleDetailPage extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onContactSeller;
 
+  /// Pide ver las fotos del anuncio. La ficha no navega: avisa.
+  final VoidCallback? onVerFotos;
+
   const VehicleDetailPage({
     Key? key,
     required this.vehiculo,
@@ -16,6 +19,7 @@ class VehicleDetailPage extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onBack,
     this.onContactSeller,
+    this.onVerFotos,
   }) : super(key: key);
 
   @override
@@ -36,6 +40,15 @@ class VehicleDetailPage extends StatelessWidget {
                 variant: isFavorite ? AppButtonVariant.danger : AppButtonVariant.outlined,
                 onPressed: onToggleFavorite,
               ),
+              if (onVerFotos != null) ...[
+                const SizedBox(width: 12),
+                AppButton(
+                  label: 'Ver fotos',
+                  icon: Icons.photo_library_outlined,
+                  variant: AppButtonVariant.outlined,
+                  onPressed: onVerFotos,
+                ),
+              ],
               const SizedBox(width: 12),
               if (onContactSeller != null)
                 AppButton(
@@ -174,7 +187,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.calendar_today,
                   label: 'Año / Modelo',
-                  value: '${vehiculo.ano}',
+                  value: vehiculo.anoTexto, // P5: el año puede ser «No disponible»
                 ),
               ),
               const SizedBox(width: 14),
@@ -182,7 +195,7 @@ class VehicleDetailPage extends StatelessWidget {
                 child: VehicleSpecTile(
                   icon: Icons.palette_outlined,
                   label: 'Color de Carrocería',
-                  value: vehiculo.color ?? 'Gris',
+                  value: vehiculo.color, // P5: «No disponible» si falta, no 'Gris'
                 ),
               ),
               const SizedBox(width: 14),
@@ -220,9 +233,8 @@ class VehicleDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  vehiculo.descripcion != null && vehiculo.descripcion!.isNotEmpty
-                      ? vehiculo.descripcion!
-                      : 'Vehículo en óptimas condiciones mecánicas y de latonería. Mantenimientos preventivos al día. Documentación lista para traspaso sin multas ni pignoraciones.',
+                  // P5: sin descripción se muestra «No disponible», no un texto supuesto.
+                  vehiculo.descripcion,
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.grey.shade800,
