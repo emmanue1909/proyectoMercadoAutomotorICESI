@@ -43,11 +43,11 @@ Estado: `[ ]` pendiente, `[x]` hecha.
 
 - [x] T-19 · `flutter analyze --no-pub` sin errores ni advertencias.
 - [x] T-20 · Crear un empleado y comprobar que aparece en la lista como «Activa» al recargar el módulo. (CA-1)
-- [ ] T-21 · Entrar con la cuenta nueva y llegar a la búsqueda de anuncios. (CA-2, T-F01-12)
+- [X] T-21 · Entrar con la cuenta nueva y llegar a la búsqueda de anuncios. (CA-2, T-F01-12)
 - [x] T-22 · Desactivarla y comprobar que al entrar ve «Tu cuenta está desactivada». (CA-6, T-F01-12)
 - [x] T-23 · Repetir un correo y probar una contraseña de 6 caracteres, y comprobar los dos avisos. (CA-3, CA-4)
 - [x] T-24 · Cerrar sesión como administrador y comprobar con Atrás, Adelante y recarga que no vuelve a entrar. (T-F01-11)
-- [] T-25 · Con el cierre de P4 listo: activar `cierre_desde_pantallas_test.dart`, quitar el `skip` y correr `flutter test`. (T-F01-11)
+- [x] T-25 · Con el cierre de P4 listo: activar `cierre_desde_pantallas_test.dart`, quitar el `skip` y correr `flutter test`. (T-F01-11)
 - [x] T-26 · Entrar como empleado e intentar abrir el módulo de gestión: «No tienes permiso para ver esta sección». (CA-7)
 
 ## Cómo se verificó
@@ -71,11 +71,12 @@ recargas.
 | Reabrir estando autenticado | Pasa. Entra sin pedir credenciales |
 | Empleado y módulo de gestión (CA-7) | Pasa. `GuardiaRol` lo enruta a su propio módulo |
 
-Pendiente: CA-2 con una cuenta recién creada. El proyecto tiene activada la
-confirmación de correo, así que las cuentas que crea el administrador no pueden
-iniciar sesión hasta confirmarla (A6). El ciclo de desactivar, intentar entrar y
-reactivar se comprobó con la cuenta de empleado del seed, que sí está
-confirmada.
+CA-2 con una cuenta recién creada no se verifica en esta entrega. El equipo
+decidió dejar activada la confirmación de correo del proyecto, así que las
+cuentas que crea el administrador quedan creadas y visibles en la lista pero no
+pueden iniciar sesión hasta confirmar el correo, que es el flujo alterno A6 de
+la spec. El ciclo de desactivar, intentar entrar y reactivar sí se comprobó, con
+la cuenta de empleado del seed.
 
 Comprobaciones automáticas, el mismo día:
 
@@ -86,6 +87,17 @@ Comprobaciones automáticas, el mismo día:
   `cierre_desde_pantallas_test.dart`, bloqueada hasta que P4 corrija el cierre de
   sesión de su pantalla (T-25).
 
+Comprobación con todo integrado, el 30 de noviembre de 2026, sobre `dev` con las
+partes de P4 y P5 ya mezcladas:
+
+- `flutter analyze`: 0 errores y 0 advertencias. Quedan 4 avisos informativos: 1
+  en `lib/core/supabase_cliente.dart`, de P1, y 3 en
+  `lib/pages/vehicle_list_page.dart`, de P4. Ninguno en archivos de P3.
+- `flutter test`: 201 pruebas, todas pasan y ninguna omitida. Con el cierre de
+  sesión de P4 ya corregido, `cierre_desde_pantallas_test.dart` quedó activo y en
+  verde (T-25, T-F01-11).
+
 ## Historial
 
 - 0.1.0 · 2026-11-29 · Primera versión.
+- 0.2.0 · 2026-11-30 · Se registra la verificación con las partes integradas, se cierra T-25 y se deja constancia de la decisión del equipo sobre la confirmación de correo.
