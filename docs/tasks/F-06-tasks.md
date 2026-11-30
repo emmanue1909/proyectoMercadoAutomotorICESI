@@ -3,7 +3,7 @@ documento: tareas
 id: F-06
 titulo: Favoritos, comparación, crear anuncio y fotos
 proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
-version: 0.2.3
+version: 0.3.0
 fecha: 2026-11-30
 estado: en progreso
 autores: [P5]
@@ -51,8 +51,8 @@ Las pruebas se corrieron con un `.env` temporal copiado de `.env.example`. Un `[
 | T-F06-13 | Quitar un anuncio de la comparación | Comparación | 12 | RF-14 | hecha |
 | T-F06-14 | Pruebas de comparación | Comparación | 11, 12, 13 | RF-12, RF-13, RF-14 | hecha |
 | T-F06-15 | Formulario de crear anuncio conectado a `anuncios` | Crear anuncio y fotos | D-2 | Sin RF | Retirada por AD-06 |
-| T-F06-16 | Galería de fotos de solo lectura (archivo nuevo) | Crear anuncio y fotos | D-3 | Sin RF | pendiente |
-| T-F06-17 | Pruebas de la galería de fotos | Crear anuncio y fotos | 16 | Sin RF | pendiente |
+| T-F06-16 | Galería de fotos de solo lectura (archivo nuevo) | Crear anuncio y fotos | D-3 | Sin RF | hecha (falta Supabase real) |
+| T-F06-17 | Pruebas de la galería de fotos | Crear anuncio y fotos | 16 | Sin RF | hecha |
 
 Orden de Favoritos: 01 → 02 → 03 y 04 → 05 y 06 → 07; después 08 y 09, que dependen de otras personas, y 10, que depende del equipo.
 
@@ -232,11 +232,31 @@ Spec: [F-06](../specs/F-06-comparar-anuncios.md). Diseño: sección 4 del plan. 
 Sin requisitos (D-2, D-3). **Crear anuncio se retiró del alcance de P5 por AD-06** (decisión del equipo, 2026-11-30): la app solo lee anuncios. Las fotos quedan redefinidas como galería de solo lectura en un archivo nuevo; `gallery_page.dart` no se toca (lo usa `admin_screen.dart`).
 
 - **T-F06-15 · Formulario de crear anuncio conectado a `anuncios`.** Retirada por AD-06. `vehicle_create_page.dart` se borró.
-- **T-F06-16 · Galería de fotos de solo lectura (archivo nuevo).** Pendiente, sin detalle por ahora; no se implementó.
-- **T-F06-17 · Pruebas de la galería de fotos.** Pendiente.
+### T-F06-16 · Galería de fotos de solo lectura
+
+- **Archivos:** `lib/services/fotos_service.dart`, `lib/pages/vehicle_photos_page.dart`; cambios mínimos en `lib/pages/vehicle_detail_page.dart` (botón «Ver fotos», callback `onVerFotos`) y `lib/screens/employee_screen.dart` (vista `fotos`).
+- **Requisitos:** sin RF (D-3). La **subida** de fotos no la cubre P5 (AD-06); las fotos de prueba se cargan a mano en el panel de Supabase.
+- **Estado:** hecha (código y pruebas pasan; falta la verificación con el Supabase real).
+- **Criterios de aceptación:**
+  - [x] `FotosBackend.obtenerRutas(anuncioId)` lee `anuncio_fotos` filtrando por `anuncio_id` y ordenando por `orden` ascendente.
+  - [x] `FotosService.obtenerFotos(anuncioId)` devuelve las URLs públicas en orden; los fallos salen como `ErrorFotos` con el texto de `mensajeDeError()`.
+  - [x] `VehiclePhotosPage` muestra cargando, error con «Reintentar», «Este anuncio no tiene fotos» y la galería (imagen grande y miniaturas); una imagen rota muestra un ícono.
+  - [x] La ficha tiene «Ver fotos» (avisa con `onVerFotos`, sin navegar) y `EmployeeScreen` muestra la galería en el lugar de la ficha; `onBack` vuelve a la ficha. Evidencia: `flutter analyze`; la conexión en `EmployeeScreen` no tiene prueba propia.
+  - [x] No se tocan `gallery_page.dart`, `storage_service.dart` ni archivos de P1; `_cerrarSesion` y la carga de datos quedan igual.
+  - [ ] Verificación con el Supabase real (manual).
+
+### T-F06-17 · Pruebas de la galería de fotos
+
+- **Archivos:** `test/fotos/fake_fotos_backend.dart`, `test/fotos/fotos_service_test.dart`, `test/fotos/vehicle_photos_page_test.dart`.
+- **Estado:** hecha.
+- **Criterios de aceptación:**
+  - [x] Servicio: orden por `orden`, lista vacía, error traducido.
+  - [x] Pantalla: muestra fotos, estado vacío, error con «Reintentar», imagen que falla sin tumbar la página, y 360 px de ancho.
+- **Notas:** evidencia L: 4 pruebas del servicio y 8 de la pantalla; suite completa 188 pasan (2026-11-30), con el `.env` real. En las pruebas toda imagen de red falla, así que la prueba de imagen rota es el caso normal; ninguna prueba descarga fotos reales.
 
 ## Historial
 
+- 0.3.0 · 2026-11-30 · T-F06-16 y T-F06-17 detalladas (galería de solo lectura; la subida no la cubre P5, AD-06).
 - 0.2.3 · 2026-11-30 · T-F06-09 hecha por verificación manual contra el Supabase real; solo el primer criterio queda marcado.
 - 0.2.2 · 2026-11-30 · T-F06-08 hecha por P5. T-F06-15 retirada por AD-06; T-F06-16 y T-F06-17 redefinidas como galería de solo lectura (pendientes).
 - 0.2.1 · 2026-11-29 · T-F06-13 y T-F06-14 se corrigen: quitar con 2 anuncios cierra la comparación según la spec (D-5 resuelta).

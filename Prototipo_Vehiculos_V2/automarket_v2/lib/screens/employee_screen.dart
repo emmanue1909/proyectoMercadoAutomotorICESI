@@ -6,12 +6,14 @@ import '../services/vehiculos_service.dart';
 import '../widgets/widgets.dart';
 import '../pages/vehicle_list_page.dart';
 import '../pages/vehicle_detail_page.dart';
+import '../pages/vehicle_photos_page.dart';
 import '../pages/favorites_page.dart';
 import '../services/auth_service.dart';
 
 enum MainFlowView {
   lista,
   detalle,
+  fotos,
 }
 
 class EmployeeScreen extends StatefulWidget {
@@ -86,6 +88,14 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
       _selectedVehiculo = v;
       _currentFlowView = MainFlowView.detalle;
     });
+  }
+
+  void _onVerFotos() {
+    setState(() => _currentFlowView = MainFlowView.fotos);
+  }
+
+  void _onBackToDetail() {
+    setState(() => _currentFlowView = MainFlowView.detalle);
   }
 
   void _onBackToList() {
@@ -231,12 +241,28 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             onToggleFavorite: () => _onToggleFavorite(_selectedVehiculo!),
             onBack: _onBackToList,
             onContactSeller: () => _onContactSeller(_selectedVehiculo!),
+            onVerFotos: _onVerFotos,
+          );
+
+        case MainFlowView.fotos:
+          if (_selectedVehiculo == null) {
+            return const Center(child: Text('Ningún vehículo seleccionado'));
+          }
+          return VehiclePhotosPage(
+            vehiculo: _selectedVehiculo!,
+            onBack: _onBackToDetail,
           );
       }
     }
 
     // Tab 1: Favoritos
     if (_selectedTabIndex == 1) {
+      if (_currentFlowView == MainFlowView.fotos && _selectedVehiculo != null) {
+        return VehiclePhotosPage(
+          vehiculo: _selectedVehiculo!,
+          onBack: _onBackToDetail,
+        );
+      }
       if (_currentFlowView == MainFlowView.detalle && _selectedVehiculo != null) {
         return VehicleDetailPage(
           vehiculo: _selectedVehiculo!,
@@ -244,6 +270,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
           onToggleFavorite: () => _onToggleFavorite(_selectedVehiculo!),
           onBack: _onBackToList,
           onContactSeller: () => _onContactSeller(_selectedVehiculo!),
+          onVerFotos: _onVerFotos,
         );
       }
 

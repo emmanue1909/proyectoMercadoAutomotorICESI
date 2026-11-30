@@ -9,6 +9,9 @@ class VehicleDetailPage extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onContactSeller;
 
+  /// Pide ver las fotos del anuncio. La ficha no navega: avisa.
+  final VoidCallback? onVerFotos;
+
   const VehicleDetailPage({
     Key? key,
     required this.vehiculo,
@@ -16,6 +19,7 @@ class VehicleDetailPage extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onBack,
     this.onContactSeller,
+    this.onVerFotos,
   }) : super(key: key);
 
   @override
@@ -36,6 +40,15 @@ class VehicleDetailPage extends StatelessWidget {
                 variant: isFavorite ? AppButtonVariant.danger : AppButtonVariant.outlined,
                 onPressed: onToggleFavorite,
               ),
+              if (onVerFotos != null) ...[
+                const SizedBox(width: 12),
+                AppButton(
+                  label: 'Ver fotos',
+                  icon: Icons.photo_library_outlined,
+                  variant: AppButtonVariant.outlined,
+                  onPressed: onVerFotos,
+                ),
+              ],
               const SizedBox(width: 12),
               if (onContactSeller != null)
                 AppButton(

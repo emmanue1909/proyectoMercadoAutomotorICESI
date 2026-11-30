@@ -3,7 +3,7 @@ documento: plan
 id: F-06
 titulo: Favoritos, comparación, crear anuncio y fotos
 proyecto: Plataforma inteligente para el análisis del mercado automotor colombiano
-version: 0.4.0
+version: 0.5.0
 fecha: 2026-11-30
 estado: borrador
 autores: [P5]
@@ -24,7 +24,7 @@ Responsable: **P5**. Archivos propios: `favoritos_service`, `models/favorito_anu
 | --- | --- | --- |
 | Favoritos | Implementada (falta integrar con P4 y validar con Supabase real) | 3 |
 | Comparación | Implementada (falta integrar con la lista de P4) | 4 |
-| Crear anuncio y fotos | Pendiente | 5 |
+| Crear anuncio y fotos | Crear: retirado (AD-06). Fotos: galería de solo lectura | 5 |
 
 **Fuera de este plan:** `auth_service`, `login_*`, `app_gate` (P2); `trabajadores_service`, `admin_screen`, `worker_*` (P3); `vehiculos_service`, `models/vehiculo`, `employee_screen`, `vehicle_list_page`, `vehicle_detail_page`, `vehicle_card` (P4); tablas, políticas y `StorageService` (P1).
 
@@ -45,7 +45,7 @@ Decisiones abiertas de este plan:
 | --- | --- | --- |
 | D-1 | Favoritos no tenía RF y F-05 lo listaba como fuera de alcance. El equipo confirmó que es parte del MVP: se agregan RF-27 y RF-28 (ligados a O-01) y F-05 0.1.2 retira la exclusión. **Falta** agregar los criterios de aceptación a la spec F-06, que hoy solo cubre comparar (T-F06-10). | Cerrada en requisitos; spec pendiente |
 | D-2 | Crear anuncio desde la app contradice AD-06 y no está en el PRD (`modelo.md` lo justifica solo como decisión de P1). | Abierta |
-| D-3 | Fotos de anuncios: ningún RF las pide y F-05 no las muestra. | Abierta |
+| D-3 | Fotos de anuncios: ningún RF las pide y F-05 no las muestra. El equipo decidió una galería de solo lectura (AD-06, 2026-11-30). | Resuelta (sección 5) |
 | D-4 | Qué RF de la spec F-06 aplica a comparar desde favoritos. | Abierta |
 
 ## 3. Favoritos
@@ -178,7 +178,29 @@ La página guarda una copia de la lista para poder quitar; si el padre le pasa u
 
 **Crear anuncio: retirado del alcance de P5 por AD-06** (decisión del equipo, 2026-11-30): la app solo lee anuncios. Se borró `vehicle_create_page.dart` y el flujo «Publicar Vehículo» (ver 6.5). D-2 queda resuelta en ese sentido.
 
-**Fotos: redefinida.** Ya no es «subir fotos» sino una **galería de solo lectura** de las fotos del anuncio, en un **archivo nuevo**. **Pendiente: no se implementó.** `gallery_page.dart` no se toca: la segunda pestaña de `admin_screen.dart` (P3) lo usa como catálogo de componentes.
+**Fotos: redefinida.** Ya no es «subir fotos» sino una **galería de solo lectura** de las fotos del anuncio, en archivos nuevos. `gallery_page.dart` no se toca: la segunda pestaña de `admin_screen.dart` (P3) lo usa como catálogo de componentes y cambiar su firma rompería esa pantalla. D-3 queda resuelta en ese sentido.
+
+> **Criterio «Almacenamiento de archivos» (10%).** La parte de **subida** del criterio **no la cubre P5**, por decisión del equipo de dejar la galería en solo lectura (AD-06, 2026-11-30). Las fotos de prueba se cargan **a mano en el panel de Supabase** (bucket `anuncios-fotos` y filas en `anuncio_fotos`). La app solo **lee** y muestra.
+
+### 5.1 Datos
+
+Tabla `anuncio_fotos` (`supabase/schema.sql`): `id uuid`, `anuncio_id uuid` (FK a `anuncios`), `storage_path text` (ruta dentro del bucket `anuncios-fotos`, AD-08), `orden smallint` (único por anuncio). La app lee las filas del anuncio ordenadas por `orden` ascendente y arma la URL pública con `StorageService().urlPublica(ruta)` (bucket público en lectura). No se modifica `storage_service.dart` (P1).
+
+### 5.2 Capas
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| Datos | `lib/services/fotos_service.dart` | `FotosBackend.obtenerRutas(anuncioId)`; `SupabaseFotosBackend` (usa `SupabaseCliente.cliente`); `ErrorFotos` con el mensaje de `mensajeDeError()`. |
+| Servicio | mismo archivo | `FotosService` (singleton, `conBackend` para pruebas): `obtenerFotos(anuncioId)` devuelve las URLs públicas en orden. El armado de la URL es una función inyectable en el constructor de pruebas, así no se toca `StorageService`. |
+| Pantalla | `lib/pages/vehicle_photos_page.dart` | `VehiclePhotosPage(vehiculo, onBack?, servicio?)`: carga, error con «Reintentar», vacío («Este anuncio no tiene fotos») y galería (imagen grande y miniaturas). Imagen rota → ícono, sin tumbar la página. Legible a 360 px (RNF-02). |
+
+### 5.3 Punto de entrada
+
+`VehicleDetailPage` agrega un botón «Ver fotos» que avisa con `onVerFotos` (opcional); no navega. `EmployeeScreen` lo conecta y muestra `VehiclePhotosPage` **en el mismo lugar de la ficha**, como la comparación (nuevo valor `fotos` de `MainFlowView`); `onBack` vuelve a la ficha. No se toca `_cerrarSesion` ni la carga de datos.
+
+### 5.4 Pruebas y verificación
+
+`test/fotos/` (backend falso, servicio y pantalla). Ver T-F06-16 y T-F06-17. **No verificado contra el Supabase real**: pendiente cargar a mano una foto de prueba y confirmar que la política de `anuncio_fotos` deja leer a un empleado.
 
 ## 6. Trabajo asumido de P4
 
@@ -202,7 +224,7 @@ La selección vive en el estado de `VehicleListPage` (guarda los anuncios, no so
 ### 6.3 Qué queda pendiente
 
 - **Filtros** (`obtenerVehiculos(filtros)`): no implementados; la búsqueda de `employee_screen.dart` sigue filtrando en memoria.
-- **Galería de fotos de solo lectura** (archivo nuevo): pendiente (ver sección 5).
+- **Galería de fotos de solo lectura:** implementada (sección 5); falta verificarla con el Supabase real.
 - Quedan resueltos con los cambios de 6.5: el manejo de errores de `employee_screen.dart`, los favoritos locales, el `TODO(P4)` de `FavoritesPage` y «Publicar Vehículo».
 
 ### 6.4 Pruebas y verificación
@@ -223,6 +245,7 @@ P5 los hizo el mismo día, sin tocar `_cerrarSesion` (de P4, ya probado) ni las 
 
 ## Historial
 
+- 0.5.0 · 2026-11-30 · Sección 5 completa: galería de fotos de solo lectura (`FotosService`, `VehiclePhotosPage`, botón «Ver fotos»). Se registra que la subida del criterio «Almacenamiento de archivos» no la cubre P5 (AD-06). D-3 resuelta.
 - 0.4.0 · 2026-11-30 · Sección 6.5: error y reintento, favoritos unificados y «Publicar Vehículo» retirado en archivos de P4. «Crear anuncio» sale del alcance de P5 por AD-06; fotos redefinidas como galería de solo lectura (pendiente).
 - 0.3.0 · 2026-11-30 · Nueva sección 6, «Trabajo asumido de P4»: P5 migró `VehiculosService`, `VehiculoAnuncio` y la selección de la lista; pendientes anotados.
 - 0.2.1 · 2026-11-29 · D-5 resuelta: el código se corrigió para seguir la spec (quitar con 2 anuncios cierra la comparación). Secciones 4.1, 4.4, 4.5 y 4.6 actualizadas. D-6, D-7 y D-8 siguen abiertas.
